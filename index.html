@@ -871,6 +871,7 @@ const SEED={bills:[],incomes:[{id:'job',name:'Biweekly income',owner:'profileA',
         localStorage.setItem('tylersApexExpScreenshotV1', JSON.stringify(expenses));
         localStorage.setItem('tylersApexLedV38', JSON.stringify(customLedger));
         localStorage.setItem('tylersApexVaultsV38', JSON.stringify(vaults));
+        const autoStatus=document.getElementById('manual-save-status');if(autoStatus)autoStatus.textContent='All changes saved on this device';
     }
     
     // CURRENT-MONTH PROPOSAL PDF GENERATOR
@@ -1908,7 +1909,7 @@ const SEED={bills:[],incomes:[{id:'job',name:'Biweekly income',owner:'profileA',
 
     runEngine();
 </script>
-<script>(()=>{const b=document.getElementById('manual-save-budget'),status=document.getElementById('manual-save-status');b.addEventListener('click',()=>{if(isSandbox){status.textContent='Sandbox changes are not saved.';return}try{saveData();status.textContent='Saved on this device at '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});b.textContent='✓ Saved';setTimeout(()=>{b.textContent='Save Budget'},2200)}catch(e){status.textContent='Save failed. Check browser storage settings.'}})})();</script></body>
+<script>(()=>{const b=document.getElementById('manual-save-budget'),status=document.getElementById('manual-save-status');b.addEventListener('click',()=>{if(isSandbox){status.textContent='Sandbox changes are not saved.';return}try{saveData();status.textContent='Saved on this device at '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});b.textContent='✓ Saved';setTimeout(()=>{b.textContent='Save Budget'},2200)}catch(e){status.textContent='Save failed. Check browser storage settings.'}})})();</script><script>(()=>{let previous='';function persist(){if(isSandbox)return;try{const snapshot=JSON.stringify([accounts,scopeBalances,startBal,incomes,expenses,customLedger,vaults]);if(snapshot===previous)return;saveData();previous=JSON.stringify([accounts,scopeBalances,startBal,incomes,expenses,customLedger,vaults]);}catch(e){document.getElementById('manual-save-status').textContent='Auto-save failed — check browser storage';}}document.addEventListener('change',()=>queueMicrotask(persist));document.addEventListener('submit',()=>queueMicrotask(persist));document.addEventListener('click',()=>queueMicrotask(persist));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')persist()});window.addEventListener('pagehide',persist);setInterval(persist,750);persist();})();</script></body>
 </html>
 
 
