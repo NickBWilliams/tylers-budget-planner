@@ -718,7 +718,7 @@
     // FULLY INTERACTIVE DATA STATE 
     // ==========================================
     
-const SEED={bills:[],incomes:[{id:'job',name:'Biweekly income',owner:'profileA',amount:0,multiplier:2,schedule:'Biweekly'},{id:'monthly',name:'Monthly income',owner:'profileA',amount:0,multiplier:1,schedule:'1st of the month'},{id:'profileB',name:'Weekly income',owner:'profileB',amount:0,multiplier:4,schedule:'Weekly'}]};
+const SEED={bills:[],incomes:[{id:'job',name:'Biweekly income',owner:'profileA',amount:0,multiplier:2,schedule:'Biweekly'},{id:'monthly',name:'VA Income',owner:'profileA',amount:0,multiplier:1,schedule:'1st of the month'},{id:'profileB',name:'Weekly income',owner:'profileB',amount:0,multiplier:4,schedule:'Weekly'}]};
 
     const defaultIncomes = SEED.incomes.map(i=>({...i,id:i.id==='job'?'profileA':i.id,amt:i.amount,desc:i.schedule}));
     const defaultExpenses = SEED.bills.map(b=>({...b,amt:b.amount}));
@@ -731,6 +731,7 @@ const SEED={bills:[],incomes:[{id:'job',name:'Biweekly income',owner:'profileA',
     let realStartBal = localStorage.getItem('tylersApexStartV38')===null ? 0 : Number(localStorage.getItem('tylersApexStartV38'));
     if(!Number.isFinite(realStartBal))realStartBal=0;
     let realIncomes = JSON.parse(localStorage.getItem('tylersApexIncScreenshotV1')) || JSON.parse(JSON.stringify(defaultIncomes));
+    realIncomes.forEach(i=>{if(i.id==='monthly'&&i.name==='Monthly income')i.name='VA Income';});
     
     let realExpenses = JSON.parse(localStorage.getItem('tylersApexExpScreenshotV1')) || JSON.parse(JSON.stringify(defaultExpenses));
     let realLedger = JSON.parse(localStorage.getItem('tylersApexLedV38')) || JSON.parse(JSON.stringify(defaultLedger));
@@ -1396,7 +1397,7 @@ const SEED={bills:[],incomes:[{id:'job',name:'Biweekly income',owner:'profileA',
                 
                 if (personEnabled('profileA') && i === 1) {
                     incTotal += vaAmt; 
-                    dayEvents.push(`<div class="event ev-inc">+Monthly income $${Math.round(vaAmt)}</div>`);
+                    dayEvents.push(`<div class="event ev-inc">+VA Income ${Math.round(vaAmt)}</div>`);
                 }
                 if (personEnabled('profileA') && Math.round((iterDate - profileAAnchorDate) / 86400000) >= 0 && Math.round((iterDate - profileAAnchorDate) / 86400000) % 14 === 0) {
                     incTotal += profileAAmt;
