@@ -1,0 +1,1913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tyler’s Budget Planner</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            /* LUCID GLASS PALETTE */
+            --bg-base: #f8fafc; 
+            --glass-bg: rgba(255, 255, 255, 0.85);
+            --glass-border: rgba(255, 255, 255, 0.4);
+            --glass-shadow: 0 10px 40px -10px rgba(15, 23, 42, 0.08);
+            
+            --primary: #4f46e5; --primary-glow: rgba(79, 70, 229, 0.15);
+            --primary-light: #e0e7ff;
+            --secondary: #8b5cf6; 
+            
+            --success: #10b981; --success-glow: rgba(16, 185, 129, 0.15);
+            --success-light: #d1fae5;
+            
+            --danger: #f43f5e; --danger-glow: rgba(244, 63, 94, 0.15);
+            --danger-light: #ffe4e6;
+            
+            --warning: #f59e0b; --warning-glow: rgba(245, 158, 11, 0.15);
+            --warning-light: #fef3c7;
+            
+            --text-main: #0f172a; --text-sub: #64748b;
+            --border-light: rgba(15, 23, 42, 0.06);
+            --border: #e2e8f0;
+        }
+
+        /* Animated Environment */
+        body { margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg-base); color: var(--text-main); min-height: 100vh; overflow-x: hidden; -webkit-font-smoothing: antialiased; transition: background 0.3s ease;}
+        body.sandbox-mode { background: #f3e8ff; }
+        
+        .bg-orbs { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; pointer-events: none; background: #f8fafc; }
+        .orb { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.6; animation: float 20s infinite ease-in-out alternate; }
+        .orb-1 { width: 50vw; height: 50vw; background: #bfdbfe; top: -10%; left: -10%; }
+        .orb-2 { width: 40vw; height: 40vw; background: #ddd6fe; bottom: -10%; right: -10%; animation-delay: -5s; }
+        .orb-3 { width: 30vw; height: 30vw; background: #a7f3d0; top: 40%; left: 40%; animation-delay: -10s; opacity: 0.4; }
+        @keyframes float { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(5%, 10%) scale(1.1); } }
+
+        .container { max-width: 1400px; margin: auto; padding: 20px; position: relative; z-index: 1; padding-bottom: 60px; }
+
+        /* Glassmorphism Panels */
+        .glass-panel { background: var(--glass-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--glass-border); border-radius: 24px; box-shadow: var(--glass-shadow); transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); }
+        
+        /* Interactive Card States */
+        .editable-card { cursor: pointer; position: relative; }
+        .editable-card::before { content: '✎ EDIT'; position: absolute; top: 12px; right: 12px; font-size: 0.65rem; font-weight: 800; color: var(--primary); opacity: 0; transition: 0.2s; letter-spacing: 1px; background: var(--primary-light); padding: 4px 8px; border-radius: 6px;}
+        .editable-card:hover { box-shadow: 0 15px 40px -10px rgba(79, 70, 229, 0.15); border-color: var(--primary); transform: translateY(-3px); }
+        .editable-card:hover::before { opacity: 1; }
+
+        /* Top HUD */
+        .hud-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; flex-wrap: wrap; gap: 15px;}
+        .sys-readout { font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; color: var(--text-sub); display: flex; flex-direction: column; gap: 5px; }
+        .status-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 20px; font-weight: 800; font-size: 0.75rem; letter-spacing: 1px; }
+        .status-optimal { background: var(--success-light); color: var(--success); border: 1px solid rgba(16,185,129,0.2); }
+        .status-warning { background: var(--danger-light); color: var(--danger); border: 1px solid rgba(244,63,94,0.2); animation: pulse 2s infinite; }
+        
+        .hud-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end;}
+
+        /* HUD Buttons (Sandbox & Gear) */
+        .sandbox-toggle { user-select: none; background: #fff; border: 2px solid #a855f7; color: #9333ea; padding: 8px 16px; border-radius: 14px; font-weight: 800; cursor: pointer; transition: 0.3s; display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 0.8rem; text-transform: uppercase; box-shadow: 0 4px 10px rgba(147, 51, 234, 0.1);}
+        .sandbox-toggle:hover { background: #9333ea; color: white; box-shadow: 0 4px 15px rgba(147, 51, 234, 0.3); }
+
+        /* Gear Dropdown (UNIVERSAL - DESKTOP & MOBILE) */
+        .gear-container { display: block; position: relative; }
+        .gear-btn { user-select: none; background: rgba(255,255,255,0.9); border: 1px solid var(--border); border-radius: 14px; width: 38px; height: 38px; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        .gear-btn:active { transform: rotate(45deg) scale(0.95); }
+        
+        .settings-dropdown { position: absolute; right: 0; top: 48px; display: flex; flex-direction: column; gap: 8px; padding: 12px; width: 170px; z-index: 2000; opacity: 0; pointer-events: none; transform: translateY(-10px) scale(0.95); transform-origin: top right; transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1); box-shadow: 0 10px 30px rgba(0,0,0,0.15); border-radius: 16px;}
+        .settings-dropdown.show { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
+        .settings-dropdown .btn { width: 100%; justify-content: flex-start; padding: 12px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; border-radius: 10px;}
+
+        /* FLUID Summary Grid */
+        .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 15px; margin-bottom: 25px; }
+        .stat-card { padding: 20px; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+        .stat-label { font-size: 0.75rem; color: var(--text-sub); text-transform: uppercase; font-weight: 800; letter-spacing: 0.05em; margin-bottom: 8px; line-height: 1.4; word-wrap: break-word; }
+        .stat-val { font-size: 1.7rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; letter-spacing: -1px; transition: 0.3s; word-wrap: break-word; }
+        .stat-val.pop { transform: scale(1.05); color: var(--primary); }
+        .accent-bar { position: absolute; top: 0; left: 0; width: 5px; height: 100%; background: var(--primary); }
+
+        /* Sticky App Navigation */
+        .header-controls { position: sticky; top: 10px; z-index: 100; display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; background: rgba(248, 250, 252, 0.85); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); padding: 10px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); border: 1px solid rgba(255,255,255,0.5); }
+        .tabs { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; width: 100%;}
+        .tabs::-webkit-scrollbar { display: none; }
+        .tab-btn { user-select: none; scroll-snap-align: start; padding: 12px 18px; border-radius: 12px; border: none; background: transparent; cursor: pointer; font-weight: 800; color: var(--text-sub); transition: 0.3s; white-space: nowrap; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 8px; justify-content: center; flex-grow: 1;}
+        .tab-icon { font-size: 1.1rem; }
+        .tab-btn:hover { color: var(--text-main); background: rgba(15,23,42,0.03); }
+        .tab-btn.active { background: var(--primary); color: white; box-shadow: 0 4px 15px var(--primary-glow); transform: translateY(-1px); }
+
+        /* Alerts */
+        #alert-banner { background: var(--danger-light); color: var(--danger); border: 1px solid rgba(244,63,94,0.3); padding: 15px 20px; border-radius: 16px; margin-bottom: 20px; font-weight: 800; box-shadow: 0 4px 15px var(--danger-glow); animation: slideDown 0.5s ease; display: flex; align-items: center; justify-content: space-between;}
+        #sandbox-indicator { background: linear-gradient(90deg, #9333ea, #c084fc); color: white; padding: 12px; border-radius: 16px; margin-bottom: 20px; font-weight: 800; text-align: center; text-transform: uppercase; letter-spacing: 2px; box-shadow: 0 4px 15px rgba(147, 51, 234, 0.3); animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.8; } 100% { opacity: 1; } }
+        @keyframes slideDown { from { transform: translateY(-10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        /* Fluid Box Wrapping Fix */
+        .debt-header-wrap { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 15px; width: 100%; }
+        .debt-title-box { flex: 1 1 250px; }
+        .debt-val-box { flex: 1 1 200px; text-align: right; min-width: 200px; }
+
+        /* Layout Grid */
+        .layout-grid { display: grid; grid-template-columns: minmax(320px, 380px) 1fr; gap: 25px; }
+        .column-title { font-size: 1.1rem; font-weight: 800; margin-bottom: 15px; color: var(--text-main); text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 10px; }
+        .column-title::before { content: ''; display: block; width: 8px; height: 8px; background: var(--primary); border-radius: 50%; box-shadow: 0 0 10px var(--primary-glow); }
+        
+        /* Interactive Cards */
+        .interactive-card { padding: 20px; margin-bottom: 15px; border-left: 4px solid var(--primary); }
+        
+        /* Tables */
+        .table-container { padding: 10px 25px 25px 25px; overflow-x: auto; }
+        table { width: 100%; border-collapse: separate; border-spacing: 0 8px; min-width: 400px;}
+        th { text-align: left; padding: 10px; color: var(--text-sub); font-size: 0.7rem; text-transform: uppercase; font-weight: 800; letter-spacing: 1px; border-bottom: 1px solid var(--border); }
+        td { padding: 15px 12px; background: rgba(255,255,255,0.5); border: 1px solid var(--border-light); font-size: 0.9rem; font-weight: 700; transition: 0.2s; word-wrap: break-word;}
+        tr td:first-child { border-top-left-radius: 12px; border-bottom-left-radius: 12px; border-left: 1px solid var(--border-light); }
+        tr td:last-child { border-top-right-radius: 12px; border-bottom-right-radius: 12px; border-right: 1px solid var(--border-light); }
+        tr:hover td { background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.02); }
+        
+        /* In-Table Editing */
+        .editable { cursor: pointer; color: var(--primary); font-family: 'JetBrains Mono', monospace; position: relative; }
+        .editable::before { content: '✎'; position: absolute; right: 5px; opacity: 0; transition: 0.2s; font-size: 0.8rem; background: var(--primary-light); padding: 2px 4px; border-radius: 4px; font-family: 'Plus Jakarta Sans', sans-serif;}
+        .editable:hover::before { opacity: 1; transform: translateX(-5px); }
+
+        /* Forms */
+        .form-row { display: grid; grid-template-columns: 1fr 2fr 1fr auto; gap: 10px; align-items: center; padding: 15px 0; border-top: 1px solid var(--border); min-width: 500px;}
+        input[type="text"], input[type="number"], input[type="date"] { padding: 14px 15px; border-radius: 12px; border: 1px solid var(--border); background: #fff; color: var(--text-main); font-family: 'Plus Jakarta Sans', inherit; font-size: 0.95rem; font-weight: 600; outline: none; transition: 0.3s; }
+        input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+        .btn { user-select: none; padding: 14px 20px; border-radius: 12px; font-weight: 800; cursor: pointer; transition: 0.3s; border: none; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn-success { background: var(--success); color: #fff; box-shadow: 0 4px 15px var(--success-glow); } 
+        .btn-success:hover { background: #059669; transform: translateY(-2px); }
+        .btn-danger { background: var(--danger-light); color: var(--danger); padding: 8px 12px; border: 1px solid rgba(244,63,94,0.2); } 
+        .btn-danger:hover { background: var(--danger); color: white; box-shadow: 0 4px 15px var(--danger-glow); }
+        .btn-primary { background: var(--primary); color: white; box-shadow: 0 4px 15px var(--primary-glow);}
+        .btn-primary:hover { background: #4338ca; transform: translateY(-2px); }
+
+        /* Command Strips */
+        .cs-chip { padding: 8px 14px; border-radius: 10px; font-size: 0.85rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; background: #fff; border: 1px solid var(--border); box-shadow: 0 2px 5px rgba(0,0,0,0.02); display: flex; align-items: center; gap: 8px;}
+        
+
+        /* Calendar Desktop Grid */
+        .calendar-wrapper { width: 100%; overflow-x: auto; padding-bottom: 20px; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
+        .calendar-wrapper::-webkit-scrollbar { height: 6px; }
+        .calendar-wrapper::-webkit-scrollbar-track { background: transparent; }
+        .calendar-wrapper::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+        
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(130px, 1fr)); gap: 10px; min-width: 900px; }
+        .cal-header { text-align: center; font-weight: 800; font-size: 0.75rem; color: var(--text-sub); text-transform: uppercase; padding-bottom: 10px; letter-spacing: 1px; }
+        .cal-day { background: #fff; border-radius: 16px; padding: 12px; border: 1px solid var(--border); min-height: 130px; display: flex; flex-direction: column; transition: 0.2s; scroll-snap-align: start; box-shadow: 0 2px 5px rgba(0,0,0,0.01);}
+        .cal-day:hover { border-color: var(--primary); box-shadow: 0 8px 20px var(--primary-light); transform: translateY(-2px); z-index: 2;}
+        .cal-day.empty { background: transparent; border: none; box-shadow: none; pointer-events: none; }
+        .cal-day.past { background: #f8fafc; border: 1px dashed var(--border); }
+        .cal-num { font-weight: 800; font-size: 0.9rem; color: var(--text-sub); margin-bottom: 10px; }
+        .cal-bal { font-size: 1rem; font-weight: 800; color: var(--text-main); text-align: right; margin-top: auto; font-family: 'JetBrains Mono', monospace; }
+        
+        .event { font-size: 0.7rem; padding: 5px 8px; border-radius: 6px; margin-bottom: 4px; font-weight: 800; white-space: normal; overflow: hidden; line-height: 1.2; letter-spacing: -0.2px; }
+        .ev-inc { background: var(--success-light); color: #047857; }
+        .ev-exp { background: var(--danger-light); color: #be123c; }
+        .ev-custom { background: var(--primary-light); color: var(--primary-dark); border-left: 3px solid var(--primary); }
+        .ev-mortgage { background: var(--warning-light); color: var(--warning); border-left: 3px solid var(--warning); }
+
+        /* Debt Energy Bar */
+        .energy-progress-container { background: var(--border); border-radius: 12px; height: 24px; width: 100%; overflow: hidden; margin: 20px 0; }
+        .energy-progress-bar { 
+            height: 100%; 
+            background: linear-gradient(90deg, #60a5fa, #c084fc, #f43f5e, #60a5fa); 
+            background-size: 300% 100%;
+            animation: energyFlow 4s linear infinite;
+            transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 12px;
+        }
+        @keyframes energyFlow { 0% { background-position: 0% 0%; } 100% { background-position: 100% 0%; } }
+
+        /* Vaults */
+        .vault-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+        .vault-card { padding: 25px; border-top: 5px solid var(--success); cursor: pointer; position: relative;}
+        .vault-card::before { content: '✎ EDIT'; position: absolute; top: 12px; right: 12px; font-size: 0.65rem; font-weight: 800; color: var(--success); opacity: 0; transition: 0.2s; letter-spacing: 1px; background: var(--success-light); padding: 4px 8px; border-radius: 6px;}
+        .vault-card:hover { border-color: var(--success); transform: translateY(-3px); box-shadow: 0 10px 30px var(--success-glow); }
+        .vault-card:hover::before { opacity: 1; }
+        .vault-bar-bg { background: var(--border); border-radius: 10px; height: 14px; width: 100%; overflow: hidden; margin: 0;}
+        .vault-bar-fill { height: 100%; background: linear-gradient(90deg, #34d399, #10b981); }
+
+        /* Charts */
+        .chart-wrapper { padding: 25px; height: 500px; width: 100%; }
+        
+        /* Slider */
+        .slider-container { background: #f8fafc; padding: 25px; border-radius: 16px; border: 1px solid var(--border); margin-top: 25px;}
+        input[type=range] { width: 100%; margin: 20px 0; cursor: pointer; accent-color: var(--primary); }
+        
+        .hidden { display: none !important; }
+
+        /* ======================================================
+           STRICT MOBILE RESPONSIVENESS FIXES
+           ====================================================== */
+        @media (max-width: 1024px) {
+            .layout-grid { grid-template-columns: 1fr; }
+        }
+        
+        @media (max-width: 768px) {
+            body { padding: 10px; padding-bottom: 90px; overflow-x: hidden; } 
+            .container { padding: 5px; width: 100%; overflow-x: hidden; }
+            
+            .hud-header { flex-direction: column; align-items: center; text-align: center; gap: 12px; }
+            .hud-right { display: flex; flex-direction: row; gap: 8px; align-items: center; justify-content: center; width: 100%; }
+            .status-chip { font-size: 0.65rem; padding: 6px 10px; letter-spacing: 0.5px;}
+            .sandbox-toggle { font-size: 0.65rem; padding: 6px 10px; height: 34px; box-sizing: border-box; margin: 0; position: static; border-width: 1px; border-radius: 12px;}
+            .gear-btn { width: 34px; height: 34px; font-size: 1rem; }
+            
+            /* Anti-Zoom on iOS */
+            input[type="text"], input[type="number"], input[type="date"] { font-size: 16px; padding: 12px;}
+
+            /* Perfect 2x2 Summary Grid */
+            .summary-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+            .stat-card { padding: 15px; border-radius: 16px; }
+            .stat-label { font-size: 0.65rem; }
+            .stat-val { font-size: 1.4rem; }
+
+            /* BOTTOM NAVIGATION BAR FOR MOBILE */
+            .header-controls { 
+                position: fixed; 
+                bottom: 0; left: 0; right: 0; top: auto; 
+                margin: 0; padding: 10px 5px 25px 5px; /* iOS safe area */
+                border-radius: 0; border-top: 1px solid var(--border); 
+                background: rgba(248, 250, 252, 0.95); box-shadow: 0 -5px 20px rgba(0,0,0,0.05);
+                justify-content: space-around; z-index: 1000; 
+            }
+            .tabs { gap: 0; overflow-x: visible; justify-content: space-around; width: 100%; }
+            .tab-btn { 
+                flex-direction: column; padding: 5px; background: transparent; box-shadow: none; border: none; 
+                width: 20%; gap: 4px;
+            }
+            .tab-btn:hover { background: transparent; transform: none; }
+            .tab-btn.active { background: transparent; color: var(--primary); box-shadow: none; transform: none; }
+            .tab-btn.active .tab-label { font-weight: 800; }
+            .tab-icon { font-size: 1.2rem; margin-bottom: 2px;}
+            .tab-label { font-size: 0.55rem; letter-spacing: 0; text-transform: capitalize; }
+
+            /* TRUE MOBILE CALENDAR GRID - NO CUTOFF */
+            .calendar-wrapper { overflow-x: hidden; padding-bottom: 5px; width: 100%; box-sizing: border-box;}
+            .calendar-grid { 
+                display: grid; 
+                grid-template-columns: repeat(7, 1fr) !important; 
+                gap: 2px !important; 
+                min-width: 100% !important; 
+                width: 100% !important; 
+                box-sizing: border-box;
+            }
+            .cal-header { font-size: 7px !important; padding-bottom: 2px !important; letter-spacing: 0 !important; }
+            .cal-day { min-height: 55px !important; padding: 2px !important; border-radius: 4px !important; border-width: 1px !important; overflow: hidden !important; box-sizing: border-box !important;}
+            .cal-num { font-size: 8px !important; margin-bottom: 1px !important; }
+            .cal-bal { font-size: 7px !important; letter-spacing: -0.5px !important; margin-top: 1px !important;}
+            .event { 
+                font-size: 6px !important; 
+                padding: 1px !important; 
+                margin-bottom: 1px !important; 
+                border-radius: 2px !important; 
+                letter-spacing: -0.5px !important; 
+                line-height: 1 !important; 
+                text-align: left !important; 
+                white-space: nowrap !important; 
+                overflow: hidden !important; 
+                text-overflow: ellipsis !important;
+                max-width: 100% !important;
+            }
+
+            /* Tables & Forms */
+            table { min-width: 100% !important; width: 100%; }
+            th { padding: 8px 6px !important; font-size: 0.65rem !important; }
+            td { padding: 12px 8px !important; font-size: 0.8rem !important; }
+            .table-container { padding: 15px 10px !important; overflow-x: hidden; }
+            .form-row { grid-template-columns: 1fr !important; min-width: 100% !important; width: 100%; gap: 12px; }
+            .interactive-card { padding: 15px !important; }
+            
+            .cs-chip { justify-content: space-between; padding: 6px 10px;}
+        }
+        
+        @media (max-width: 600px) {
+            .debt-val-box { text-align: left !important; margin-top: 10px; width: 100%; }
+        }
+    
+
+:root{--bg:#f6f7fb;--ink:#20263b;--muted:#73798e;--purple:#6154db;--pink:#cf3581;--green:#167c64;--border:#e9eaf2}*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px system-ui,-apple-system,sans-serif;color:var(--ink)}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #a89afb;outline-offset:3px}.friendly{max-width:1120px;margin:auto;padding:38px 24px 60px}.friendly header,.heading,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.eyebrow{font-size:11px;letter-spacing:2px;text-transform:uppercase;font-weight:750;color:var(--purple)}h1{font-size:30px;letter-spacing:-1px;margin:6px 0}h2{font-size:20px;margin:0}p{color:var(--muted);line-height:1.6}.sub{margin:5px 0;font-size:13px}button,.button{border:1px solid var(--border);background:white;color:var(--ink);border-radius:10px;padding:10px 14px;font-weight:650;text-decoration:none}.primary{background:var(--purple);color:white;border-color:var(--purple)}.scope{display:flex;gap:5px;background:#eaeaf4;padding:5px;border-radius:14px;margin:28px 0 20px;max-width:420px}.scope button{flex:1;border:0;background:transparent}.scope button[aria-pressed=true]{background:white;color:var(--purple);box-shadow:0 3px 9px #20263b0c}.welcome{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;gap:15px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card,.panel{background:white;border:1px solid var(--border);border-radius:20px;padding:24px;box-shadow:0 5px 20px #252b4503}.label{font-size:12px;font-weight:650;color:var(--muted)}.amount{font-size:34px;letter-spacing:-1.5px;font-weight:750;margin:10px 0 3px;font-variant-numeric:tabular-nums}.green{color:var(--green)}.purple{color:var(--purple)}.pink{color:var(--pink)}.leftover{background:#eef8f4;border-color:#d9eee4}.negative{color:#bc3853}.note{font-size:12px;color:var(--muted);line-height:1.5}.plan{margin:18px 0 28px;padding:20px 24px;background:#eeecfb;border-radius:16px;display:flex;justify-content:space-between;align-items:center;gap:20px}.plan strong{color:var(--purple)}.plan p{margin:3px 0;font-size:13px}.bar{height:7px;background:#dcd8f6;border-radius:9px;margin-top:12px;overflow:hidden}.bar span{display:block;background:var(--purple);height:100%}.panel{margin-top:20px}.heading{margin-bottom:16px}.count{font-size:12px;color:var(--muted);font-weight:500}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;color:var(--muted);font-size:10px;letter-spacing:1px;text-transform:uppercase;padding:12px 8px;border-bottom:1px solid var(--border)}td{padding:13px 8px;border-bottom:1px solid #f1f2f7}.right{text-align:right;font-variant-numeric:tabular-nums}.cell{border:0;padding:4px 0;text-align:inherit;background:none;font-weight:600;border-radius:4px}.cell:hover{text-decoration:underline;color:var(--purple)}.day{color:var(--muted);width:55px}.owner{border:1px solid var(--border);padding:6px;border-radius:7px;background:#f8f8fc;font-size:12px;max-width:100px}.owner.profileA{color:var(--purple)}.owner.profileB{color:var(--pink)}.remove{border:0;background:transparent;color:#a0a5b8;font-size:18px;padding:4px 9px}.billnote{font-size:11px;color:var(--muted);margin-top:2px}.people{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}.person{padding:20px;border-radius:16px;background:white;border:1px solid var(--border);border-top:3px solid var(--purple)}.person.profileB{border-top-color:var(--pink)}.person h3{margin:0 0 15px}.person dl{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:13px;margin:0}.person dd{margin:0;text-align:right;font-weight:650}.person dt{color:var(--muted)}.friendly footer{text-align:center;font-size:12px;color:var(--muted);line-height:1.9;margin-top:28px}footer a{color:var(--muted)}#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;border-radius:12px;padding:12px 20px;z-index:4}dialog{border:1px solid var(--border);border-radius:20px;padding:26px;width:min(440px,calc(100% - 32px));box-shadow:0 20px 100px #20263b30}dialog::backdrop{background:#20263b60}dialog h2{margin-bottom:18px}label.field{display:block;margin:13px 0;font-size:13px;font-weight:600}label.field input,label.field select{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--border);border-radius:8px}.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}[hidden]{display:none!important}.save-status{font-size:11px;color:var(--green)}@media(max-width:680px){.friendly{padding:22px 14px 40px}h1{font-size:26px}.cards{gap:8px}.card{padding:16px 12px;border-radius:15px}.amount{font-size:24px;letter-spacing:-1px}.label{font-size:11px}.card .note{font-size:10px}.panel{padding:18px 12px}.welcome{align-items:flex-start;flex-direction:column}.plan{padding:18px;align-items:flex-start;flex-direction:column;gap:8px}td{padding:11px 4px;font-size:12px}th{padding:10px 4px}.owner{font-size:11px;padding:6px 2px;width:75px}.people{gap:8px}.person{padding:15px}.person dl{font-size:12px}.actions{gap:6px}.actions button{font-size:12px;padding:8px 10px}.remove{padding:4px}.heading h2{font-size:18px}}@media print{body{background:white}.friendly{max-width:none;padding:0}.actions,.scope,.remove,#add-bill,footer,dialog,#toast{display:none!important}.panel,.card,.person{box-shadow:none;break-inside:avoid}.cell{color:inherit}.owner{appearance:none;border:0;background:none}.panel{margin-top:15px}.plan{margin-bottom:15px}td{padding:7px 4px}}
+
+.friendly .cards{margin-top:16px}.friendly .panel{margin-bottom:20px}.summary-grid{display:none}.scope{max-width:480px}.scope-note{color:var(--text-sub);font-size:13px}.friendly{max-width:1120px;margin:auto}.friendly h2{text-transform:none;letter-spacing:0}.friendly table{min-width:360px}.friendly .plan{margin-bottom:20px}.friendly .cell{font-family:inherit}.friendly .amount{font-family:inherit}.friendly .panel{backdrop-filter:none}.friendly .card{backdrop-filter:none}
+
+.month-picker{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 22px;font-size:13px}.month-picker label{font-weight:700}.month-picker input{border:1px solid var(--border);border-radius:9px;padding:9px;background:white}.month-picker span{color:var(--text-sub);font-size:12px}.debt-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.debt-summary>div{padding:20px;background:white;border:1px solid var(--border);border-radius:16px}.debt-summary strong{font-size:24px;display:block;margin-top:7px}.debt-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:15px}.debt-plan{background:white;border:1px solid var(--border);border-radius:18px;padding:22px}.debt-plan.finished{background:#f0f7f3}.debt-plan h3{font-size:17px;margin:10px 0}.debt-plan p{font-size:12px;margin:8px 0}.debt-plan dl{display:grid;grid-template-columns:1fr auto;gap:7px;font-size:13px}.debt-plan dt{color:var(--text-sub)}.debt-plan dd{margin:0;font-weight:650}.badge{font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.6px;border-radius:20px;padding:5px 8px;background:#efedff;color:#6154db;display:inline-block}.finished .badge{background:#ddede3;color:#167c64}.debt-plan .progress{height:6px;background:#eeedf6;border-radius:6px;overflow:hidden;margin:14px 0}.debt-plan .progress span{display:block;background:#6154db;height:100%}.debtplan-link select{max-width:100%;border:1px solid var(--border);padding:12px;border-radius:10px;margin:10px;display:inline-block}.friendly .cell{font-size:inherit}.friendly .billnote{font-weight:400}.hud-header{align-items:center}.hud-header .sys-readout{font-family:inherit}.bg-orbs{display:none}.glass-panel{backdrop-filter:none}.summary-grid{display:none!important}.status-warning{animation:none}.friendly .panel{box-shadow:none}.friendly h2{font-size:19px}.sandbox-toggle{text-transform:none;letter-spacing:0;border:1px solid var(--border);color:var(--primary)}#view-dashboard{margin-bottom:35px}body{background:#f6f7fb}.scope-note{line-height:1.5}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #a89afb;outline-offset:3px}.debt-plan button{margin-top:8px}#term-fields{background:#f7f7fc;border-radius:10px;padding:1px 12px;margin-top:16px}dialog{max-height:90vh;overflow-y:auto}@media(max-width:680px){.debt-summary{gap:8px}.debt-summary>div{padding:12px}.debt-summary strong{font-size:19px}.hud-header .sys-readout{width:100%}.hud-right{justify-content:flex-start}.month-picker span{width:100%}.debtplan-link select{margin-left:0;width:100%}}@media print{.month-picker input{border:0}.debt-plan{break-inside:avoid}}
+
+/* Bottom navigation has one viewport anchor at every screen size. */
+.container{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+.header-controls{
+ position:fixed;top:auto;bottom:0;left:0;right:0;
+ width:auto;height:auto;min-height:0;max-height:none;
+ margin:0;padding:8px 8px max(8px,env(safe-area-inset-bottom,0px));
+ border-radius:0;border:0;border-top:1px solid var(--border);
+ background:#fff;box-shadow:0 -4px 20px rgba(15,23,42,.06);
+ z-index:1000;transform:none;backdrop-filter:none;
+}
+.header-controls .tabs{
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+ gap:4px;width:100%;max-width:900px;margin:0 auto;
+ overflow:visible;scroll-snap-type:none;
+}
+.header-controls .tab-btn{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:4px;min-width:0;width:100%;min-height:56px;margin:0;padding:6px 2px;
+ border:0;border-radius:10px;background:transparent;box-shadow:none;
+ color:var(--text-sub);transform:none;transition:background .15s,color .15s;
+}
+.header-controls .tab-btn.active{background:#eeecfb;color:var(--primary);box-shadow:none;transform:none}
+.header-controls .tab-btn:hover{background:#f2f1fa;transform:none}
+.header-controls .tab-icon{font-size:21px;line-height:24px;margin:0}
+.header-controls .tab-label{font-size:11px;line-height:16px;letter-spacing:0;text-transform:none}
+@media(max-width:768px){body{padding-bottom:0}.container{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}}
+@media print{.header-controls{display:none!important}.container{padding-bottom:0}}
+
+.account-panel{padding:24px;margin:0 0 20px;border:1px solid var(--border);border-radius:18px;background:white}.account-panel h2{font-size:19px}.account-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:15px}.account-grid strong{display:block;font-size:27px;letter-spacing:-.7px;margin-top:7px;color:var(--primary);font-variant-numeric:tabular-nums}.transfer-row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--border);font-size:13px}.transfer-row button{padding:5px 8px}.account-panel .actions button{font-size:12px}#account-date{font-size:12px}@media(max-width:680px){.account-panel{padding:16px}.account-grid{gap:8px}.account-grid strong{font-size:20px}.account-grid .label{font-size:10px}.account-panel .heading{align-items:flex-start}.account-panel .actions{margin-top:5px}}
+
+.friendly{padding-top:18px}
+.friendly .welcome{margin-bottom:12px}
+.friendly .cards{margin-top:0}
+.friendly .plan{margin:12px 0 20px}
+#monthly-bills{scroll-margin-top:12px}
+#tip-filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:12px 0}
+#tip-filters button{min-height:48px}
+#tip-filters strong{display:block;font-variant-numeric:tabular-nums}
+.tip-range summary{cursor:pointer;color:var(--purple);font-weight:650;padding:8px 0}
+#tip-range-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:10px;align-items:end}
+#tip-range-form .field{margin:0}
+#tip-range-form input{min-width:0}
+@media(max-width:680px){
+    .friendly .welcome{flex-direction:row;align-items:center}
+    .friendly .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .friendly .leftover{grid-column:1/-1}
+    .friendly .amount,.account-grid strong{overflow-wrap:anywhere}
+    #tip-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #tip-filters [data-tip-period=all]{grid-column:1/-1}
+    #tip-range-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #tip-range-form button{grid-column:1/-1}
+    #dashboard-tip-history table{min-width:0}
+    #dashboard-tip-history .cell{min-height:44px;padding-inline:4px}
+}
+
+.planner-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0}
+.planner-toolbar .scope{margin:0;flex:0 1 380px}
+.planner-toolbar .month-picker{margin:0}
+.workspace-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+.workspace-nav{display:flex;gap:4px;flex-wrap:wrap}
+.workspace-nav button{background:transparent;border-color:transparent;color:var(--muted);padding:8px 12px}
+.workspace-nav button[aria-pressed=true]{background:#eeecfb;color:var(--purple)}
+.workspace-inactive{display:none}
+.friendly{max-width:none;padding:10px 0 25px}
+.friendly .card,.friendly .panel,.friendly .account-panel{padding:16px 18px;border-radius:14px}
+.friendly .panel{margin:0 0 12px}
+.friendly .amount{font-size:27px;margin:5px 0}
+.friendly .plan{margin:10px 0 12px;padding:12px 16px}
+.friendly .account-panel{margin-bottom:12px}
+.friendly td{padding-block:8px}
+.friendly .heading{margin-bottom:8px}
+#dashboard-tip-history,#monthly-bills .table-wrap{max-height: min(52vh,460px);overflow:auto}
+#dashboard-tip-history th,#monthly-bills th{position:sticky;top:0;background:#fff;z-index:1}
+#alert-banner{padding:9px 14px;margin-bottom:8px;font-size:13px}
+@media screen and (min-width:769px){
+    body{padding-bottom:0}
+    .container{padding:14px 22px 20px}
+    .hud-header{margin-bottom:8px}
+    .overview-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;align-items:start}
+    .overview-grid .account-panel{margin-bottom:0}
+    .overview-grid .cards{gap:8px}
+    .overview-grid .card{min-width:0;padding:12px}
+    .overview-grid .amount,.overview-grid .account-grid strong{overflow-wrap:anywhere}
+    .overview-grid .account-grid{gap:8px}
+    .overview-grid .account-grid strong{font-size:22px}
+    .header-controls{position:static;padding:4px;margin:8px 0;border:1px solid var(--border);border-radius:12px;box-shadow:none}
+    .header-controls .tabs{max-width:none}
+    .header-controls .tab-btn{min-height:36px;flex-direction:row;gap:6px}
+    .header-controls .tab-icon{font-size:15px}
+}
+@media(max-width:768px){
+    .planner-toolbar,.friendly{margin-inline:9px}
+    .planner-toolbar .scope{flex:1 1 100%;max-width:none}
+    .workspace-header{flex-wrap:wrap}
+    .workspace-header button{min-height:42px}
+    .workspace-nav button{padding-inline:8px}
+    .friendly .card,.friendly .panel,.friendly .account-panel{padding:12px}
+    .friendly .amount{font-size:23px}
+    #dashboard-tip-history,#monthly-bills .table-wrap{max-height:none}
+}
+@media print{
+    .workspace-header{display:none!important}
+    .workspace-inactive:not([hidden]){display:block}
+    #dashboard-tip-history,#monthly-bills .table-wrap{max-height:none;overflow:visible}
+}
+
+.planner-page{padding:8px 0 18px}
+.planner-page .column-title{font-size:17px;text-transform:none;letter-spacing:0;margin:0 0 10px}
+.planner-page .column-title::before{display:none}
+.forecast-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.forecast-toolbar .column-title{margin:0}
+.forecast-toolbar .actions{display:flex;gap:4px}
+.forecast-toolbar .actions button,.forecast-toolbar select{min-height:40px;border:1px solid var(--border);border-radius:8px;background:#fff;padding:5px 10px}
+.forecast-toolbar button:disabled{opacity:.4;cursor:default}
+.planner-page summary{cursor:pointer;font-weight:650}
+.planner-page .month-stats{display:flex;flex-flow:row nowrap;gap:12px;padding:5px 8px;margin-bottom:6px;background:#fff;border:1px solid var(--border);border-radius:8px}
+#view-calendar .forecast-toolbar{justify-content:flex-start;flex-wrap:wrap;gap:6px}
+#view-calendar .forecast-toolbar .actions{margin-left:auto;flex-wrap:nowrap}
+#show-forecast-snapshot{padding:6px 9px;font-size:12px;min-height:36px}
+.planner-page .cs-chip{display:inline-flex;flex:none;white-space:nowrap;font:12px system-ui,sans-serif;gap:4px;padding:0;border:0;box-shadow:none}
+.planner-page .calendar-wrapper{padding-bottom:6px}
+.planner-page .calendar-grid{grid-template-columns:repeat(7,minmax(0,1fr));min-width:650px;gap:4px}
+.planner-page .cal-day{min-height:54px;padding:5px;border-radius:8px}
+.planner-page .cal-header,.planner-page .cal-num{font-size:11px;margin-bottom:3px;padding-bottom:0}
+.planner-page .event{padding:2px 4px;margin-bottom:2px;overflow-wrap:anywhere}
+.planner-page .cal-bal{font-size:12px}
+.planner-page .chart-wrapper{height:clamp(260px,52vh,440px);padding:10px}
+.planner-page .account-panel,.planner-page .vault-card{padding:12px 14px;margin-bottom:8px}
+.planner-page .vault-grid,.planner-page .debt-plans{gap:8px}
+.vault-help{font-size:13px;margin-bottom:10px}
+.planner-page .debt-summary{margin:8px 0}
+.planner-page .debt-summary>div,.planner-page .debt-plan{padding:10px 12px}
+.planner-page .debt-plan h3,.debt-payment{margin:5px 0}
+.planner-page .debt-plan button{margin-top:8px}
+@media(max-width:768px){
+    .planner-page{margin-inline:9px}
+    .planner-page .chart-wrapper{height:320px}
+}
+
+.planner-page .calendar-grid{min-width:0}
+.planner-page .cal-day{min-height:46px;padding:0;overflow:hidden}
+.planner-page .cal-day.empty{min-height:0}
+.planner-page .cal-day:hover{transform:none;box-shadow:none}
+.forecast-day{display:grid;grid-template-columns:1fr auto;gap:2px 4px;align-content:start;width:100%;height:100%;min-height:46px;padding:4px 6px;text-align:left;border:0;border-radius:7px;background:transparent}
+.forecast-day:focus-visible{outline-offset:-3px}
+.forecast-day:hover{background:var(--primary-light)}
+.planner-page .cal-header{color:#5144a5;background:#eeecfb;border-radius:5px;padding:3px 0;margin:0}
+.planner-page .cal-day.income{background:#eefaf3;border-color:#c0e8d2}
+.planner-page .cal-day.expense{background:#fff3f5;border-color:#f3cbd1}
+.planner-page .cal-day.transfer,.planner-page .cal-day.mixed{background:#f4f1ff;border-color:#dad1f5}
+.forecast-day[aria-current=date]{box-shadow:inset 0 0 0 2px var(--purple)}
+.forecast-day[aria-current=date] .cal-num{color:var(--purple)}
+.day-markers{display:flex;gap:1px;justify-self:end}
+.day-marker{display:grid;place-items:center;width:14px;height:14px;border-radius:3px;font-size:11px;font-weight:800;line-height:1}
+.day-marker.income{color:#086747;background:#d0f0df}
+.day-marker.expense{color:#9d2444;background:#fbe0e6}
+.day-marker.transfer{color:#5144a5;background:#e6dfff}
+.forecast-day .cal-bal{grid-column:1/-1;margin:0;text-align:left;font-size:11px}
+#forecast-day-events .event{font-size:13px}
+@media(min-width:769px){
+    .forecast-day{min-height:clamp(46px,calc((100dvh - 432px) / 6),68px);padding:6px 8px}
+}
+.forecast-compact-amount{display:none}
+@media(max-width:680px){
+    .planner-page .month-stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;padding:5px 3px}
+    .planner-page .cs-chip{display:flex;flex-direction:column;align-items:center;gap:1px;font-size:10px;line-height:1.25}
+    .forecast-full-amount{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .forecast-compact-amount{display:inline;font-variant-numeric:tabular-nums}
+    .planner-page .calendar-grid{gap:3px}
+    .forecast-day{padding:4px}
+    .forecast-day .cal-bal{display:none}
+    .day-markers{grid-column:1/-1;justify-self:start}
+    .day-marker{width:10px!important;height:10px!important;font-size:9px!important}
+}
+</style>
+<style>:root{--bg-base:#f9fbfd;--glass-bg:#fff;--glass-border:#e3eaf2;--glass-shadow:0 4px 18px rgba(30,55,90,.06);--bg:#f9fbfd;--ink:#24354a;--muted:#64748b;--primary:#3975bd;--purple:#3975bd;--primary-light:#eaf3ff;--border:#e0e8f0}.bg-orbs{background:#f9fbfd}.orb{opacity:.16}body{background:#f9fbfd}</style><style id="forecast-dialog-readable">#forecast-day-dialog #forecast-day-events .event{font-size:16px!important;line-height:1.45!important;padding:9px 12px!important;margin:0 0 6px!important;letter-spacing:normal!important;white-space:normal!important;overflow-wrap:anywhere;font-weight:700!important;border-radius:7px}#forecast-day-dialog{max-height:85dvh;overflow-y:auto}#forecast-day-events{display:flex;flex-direction:column;gap:3px}</style>
+</head>
+<body>
+
+<div class="bg-orbs">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+</div>
+
+<div class="container">
+    
+    <div class="hud-header">
+        <div class="sys-readout">
+            <span style="font-weight: 800; font-size: 1.2rem; color: var(--text-main); letter-spacing: -0.5px;">Tyler’s Budget <span style="color:var(--primary);">Planner</span></span>
+            <span id="sys-date">SYS.DATE: SCANNING...</span>
+        </div>
+        <div class="hud-right">
+            <div id="sys-status" class="status-chip status-optimal">● Plan ready</div>
+            <button class="sandbox-toggle glass-panel" onclick="toggleSandbox()">
+                <span id="sandbox-icon">▶</span> <span class="tab-label" style="font-weight:800;">Sandbox</span>
+            </button>
+            
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button type="button" class="primary" id="manual-save-budget" style="background:#3975bd;color:white;border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer">Save Budget</button><span id="manual-save-status" role="status" style="font-size:.8rem;color:var(--text-sub)"></span></div><div class="gear-container" id="gear-wrapper">
+                <button class="gear-btn glass-panel" onclick="toggleSettings()">⚙️</button>
+                <div id="settings-menu" class="settings-dropdown glass-panel">
+                    <button class="btn" onclick="exportBudgetBackup(); toggleSettings();">Save backup</button>
+                    <button class="btn btn-primary" style="margin: 0;" onclick="downloadPDF(); toggleSettings();">📥 Download PDF</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<div class="planner-toolbar"><nav class="scope" aria-label="Budget view"><button data-view="profileA" aria-pressed="true">Tyler</button><button data-view="profileB" aria-pressed="false">Partner</button><button data-view="household" aria-pressed="false">Combined</button></nav>
+
+<div class="month-picker"><label for="budget-month">Planning month</label><input type="month" id="budget-month" min="2000-01" max="2100-12"></div></div>
+<nav class="header-controls" aria-label="Planner tabs">
+        <div class="tabs">
+            <button id="tab-dash" class="tab-btn active" onclick="switchTab('dashboard')">
+                <span class="tab-icon">⌘</span><span class="tab-label">Dashboard</span>
+            </button>
+            <button id="tab-cal" class="tab-btn" onclick="switchTab('calendar')">
+                <span class="tab-icon">📅</span><span class="tab-label">Forecast</span>
+            </button>
+            <button id="tab-vault" class="tab-btn" onclick="switchTab('vault')">
+                <span class="tab-icon">🏦</span><span class="tab-label">Vaults</span>
+            </button>
+            <button id="tab-chart" class="tab-btn" onclick="switchTab('chart')">
+                <span class="tab-icon">📈</span><span class="tab-label">Analytics</span>
+            </button>
+            <button id="tab-debt" class="tab-btn" onclick="switchTab('debt')">
+                <span class="tab-icon">🎯</span><span class="tab-label">Debt</span>
+            </button>
+        </div>
+    </nav>
+    <div id="alert-banner" class="glass-panel hidden"></div>
+    <div id="sandbox-indicator" class="hidden">🧪 Sandbox: try changes without saving them.</div>
+
+    <div class="summary-grid">
+        <div class="stat-card glass-panel editable-card" style="border-left: 5px solid var(--primary);" onclick="editStartBal()">
+            <div class="stat-label">Live Estimated Balance</div>
+            <div class="stat-val" id="live-balance" style="color: var(--primary);">$9,000</div>
+        </div>
+        <div class="stat-card glass-panel" style="border-left: 5px solid var(--success);">
+            <div class="stat-label">Baseline Monthly Income</div>
+            <div class="stat-val" id="sum-inc" style="color: var(--success);">$11,049</div>
+        </div>
+        <div class="stat-card glass-panel" style="border-left: 5px solid var(--danger);">
+            <div class="stat-label">Monthly Expenses</div>
+            <div class="stat-val" id="sum-exp" style="color: var(--danger);">$10,959</div>
+        </div>
+        <div class="stat-card glass-panel" id="surplus-card" style="border-left: 5px solid var(--success);">
+            <div class="stat-label">Money Left Over / Month</div>
+            <div class="stat-val" id="sum-surplus" style="color: var(--success);">+$90</div>
+            <div id="surplus-sub" style="font-size: 0.7rem; color: var(--text-sub); margin-top: 6px; font-weight: 700; line-height: 1.3;">Income minus Expenses</div>
+        </div>
+    </div>
+
+<div id="view-dashboard" class="friendly">
+    <div class="workspace-header">
+        <nav class="workspace-nav" aria-label="Dashboard sections">
+            <button type="button" data-workspace="overview" aria-pressed="true">Overview</button>
+            <button type="button" data-workspace="bills" aria-pressed="false">Bills</button>
+            <button type="button" data-workspace="tips" aria-pressed="false" hidden>Tips</button>
+            <button type="button" data-workspace="transactions" aria-pressed="false">Transactions</button>
+        </nav>
+        <button type="button" class="primary" id="log-tips" hidden>Log Tips</button>
+    </div>
+    <div data-workspace-panel="overview">
+<div class="overview-grid">
+<div class="overview-plan">
+<div class="cards"><div class="card"><div class="label">Monthly income</div><div class="amount purple" id="income-total"></div><button type="button" class="cell purple" id="edit-income-shortcut">Edit income</button></div><div class="card"><div class="label">Monthly bills</div><div class="amount" id="bills-total"></div><div class="note" id="bill-count"></div><button type="button" class="cell purple" id="view-bills">View bills</button></div><div class="card leftover"><div class="label">Left after bills</div><div class="amount green" id="left-total"></div><div class="note">After listed bills & custom entries</div></div></div>
+<div class="plan"><div style="flex:1;width:100%"><strong id="plan-title"></strong><p id="plan-note"></p><div class="bar"><span id="bill-bar"></span></div></div><div><div class="label">Weekly planning room</div><div id="weekly" class="amount purple" style="font-size:26px"></div><div class="note">Monthly leftover × 12 ÷ 52</div></div></div>
+</div>
+<section class="account-panel glass-panel"><div class="heading"><div><h2 id="account-heading">Account balances</h2><p class="sub" id="account-date"></p></div><div class="actions" id="account-actions"><button type="button" onclick="editAccountBalances()">Update balances</button><button type="button" class="primary" onclick="openSavingsTransfer()">Plan savings transfer</button></div></div><div class="account-grid"><div><span class="label">Checking</span><strong id="account-checking"></strong></div><div><span class="label">Savings</span><strong id="account-savings"></strong></div><div><span class="label">Total cash</span><strong id="account-total"></strong></div></div><p class="note" id="account-cushion"></p><div id="transfer-list"></div></section>
+</div>
+<div class="people" id="people" hidden></div>
+</div>
+<section class="panel workspace-inactive" data-workspace-panel="tips" id="dashboard-tips" aria-labelledby="dashboard-tips-title" hidden>
+    <div class="heading">
+        <h2 id="dashboard-tips-title">Logged tips</h2>
+        <strong class="purple" id="dashboard-tip-average" aria-live="polite"></strong>
+    </div>
+    <p class="sub">Weekly average from the last 28 days of logged tips.</p>
+    <div class="actions" id="tip-filters" role="group" aria-label="Filter logged tips">
+        <button type="button" class="primary" data-tip-period="all" aria-pressed="true">All tips</button>
+        <button type="button" data-tip-period="week" aria-pressed="false">This week (Mon–Sun) <strong id="dashboard-tips-week"></strong></button>
+        <button type="button" data-tip-period="last-week" aria-pressed="false">Last week (Mon–Sun) <strong id="dashboard-tips-last-week"></strong></button>
+        <button type="button" data-tip-period="month" aria-pressed="false">This month <strong id="dashboard-tips-month"></strong></button>
+        <button type="button" data-tip-period="last-month" aria-pressed="false">Last month <strong id="dashboard-tips-last-month"></strong></button>
+    </div>
+    <details class="tip-range">
+        <summary>Custom date range</summary>
+        <form id="tip-range-form">
+        <label class="field">Start date<input type="date" id="tip-range-start" required></label>
+        <label class="field">End date<input type="date" id="tip-range-end" required></label>
+        <button type="submit">Apply date range</button>
+        </form>
+    </details>
+    <p id="tip-range-total" role="status" hidden></p>
+    <p class="note" id="dashboard-tips-empty" role="status">No tips logged yet.</p>
+    <div class="table-wrap" id="dashboard-tip-history" hidden>
+        <table>
+            <thead><tr><th scope="col">Date earned</th><th scope="col" class="right">Tips</th><th scope="col" class="right">Actions</th></tr></thead>
+            <tbody id="dashboard-tip-rows"></tbody>
+        </table>
+    </div>
+</section>
+<section class="panel workspace-inactive" data-workspace-panel="bills" id="monthly-bills" tabindex="-1"><div class="heading"><div><h2>Your monthly bills <span class="count" id="visible-count"></span></h2><p class="sub">Tap a bill to edit it. Change who pays whenever you need.</p></div><button class="primary" id="add-bill">+ Add bill</button></div><div class="table-wrap"><table><thead><tr><th>Due</th><th>Bill</th><th class="right">Monthly</th><th>Who pays</th><th><span hidden>Remove</span></th></tr></thead><tbody id="bills"></tbody><tfoot><tr><td colspan="2"><strong>Total in this view</strong></td><td class="right" id="table-total"></td><td colspan="2"></td></tr></tfoot></table></div><p class="note">Split bills are 50/50. Individual views show only that person's share; Combined counts the full bill once.</p></section>
+<section class="panel" data-workspace-panel="overview" id="income-panel" tabindex="-1"><div class="heading"><div><h2>Money coming in</h2></div><span class="save-status" id="save-status">Changes save on this device</span></div><div class="table-wrap"><table><thead><tr><th>Source</th><th>Pay schedule</th><th class="right">Per payment</th><th class="right">Monthly plan</th><th class="right">Actions</th></tr></thead><tbody id="incomes"></tbody></table></div></section>
+ <section class="panel workspace-inactive" data-workspace-panel="transactions"><h2>Transactions</h2>
+                <div id="transaction-name-note" style="font-size: 0.85rem; color: var(--text-sub); margin-bottom: 15px;">Name transaction <strong style="color:var(--danger)">"Extra Debt Payment"</strong> for debt, or <strong style="color:var(--success)">"Vault: [Name]"</strong> for savings!</div>
+                
+                <div class="form-row">
+                    <input type="date" id="cust-date" aria-label="Transaction date" required>
+                    <input type="text" id="cust-name" aria-label="Transaction name" placeholder="Item Name..." required>
+                    <input type="number" id="cust-amt" aria-label="Transaction amount" placeholder="Amount ($)" required>
+                    <button class="btn btn-success" onclick="addCustomTransaction()">Add transaction</button>
+                </div>
+                
+                <table style="margin-top: 10px;">
+                    <tbody id="custom-ledger-list"></tbody>
+                </table></section></div>
+    <div id="view-calendar" class="planner-page hidden">
+        <div class="forecast-toolbar">
+            <h2 class="column-title">Forecast</h2>
+            <button type="button" id="show-forecast-snapshot">Checking snapshot</button>
+            <div class="actions">
+                <button type="button" id="forecast-prev" aria-label="Previous forecast month">‹</button>
+                <select id="forecast-month" aria-label="Forecast month"></select>
+                <button type="button" id="forecast-next" aria-label="Next forecast month">›</button>
+            </div>
+        </div>
+        <div id="calendar-body"></div>
+    </div>
+
+    <div id="view-vault" class="planner-page hidden">
+        <div class="column-title">Savings goals & vaults</div><div id="vault-account-summary" class="account-panel glass-panel"></div>
+        <details class="vault-help"><summary>How to add to a vault</summary>
+            Protect your surplus. Inject a custom transaction named <strong>"Vault: Emergency Fund"</strong> on the Dashboard to secure cash here. <br><strong style="color: var(--primary)">Click any vault below to edit its target or delete it.</strong>
+        </details>
+        <div class="vault-grid" id="vault-list"></div>
+    </div>
+
+    <div id="view-chart" class="planner-page hidden">
+        <div class="column-title">Balance forecast</div>
+        <p style="font-size: 0.85rem; color: var(--text-sub); margin-top: -10px; margin-bottom: 15px;">
+            The orange line marks the $4,000 forecast threshold.
+        </p>
+        <div class="chart-wrapper glass-panel">
+            <canvas id="balanceChart"></canvas>
+        </div>
+    </div>
+
+    <div id="view-debt" class="planner-page hidden">
+        <div class="forecast-toolbar"><h2 class="column-title">Debt</h2><button type="button" class="btn btn-primary" id="add-debt">Add debt</button></div>
+        <div id="debt-summary" class="debt-summary" hidden></div>
+        <div id="debt-plans" class="debt-plans"></div>
+    </div>
+</div>
+
+
+<dialog id="forecast-snapshot-dialog" aria-labelledby="forecast-snapshot-title">
+    <h2 id="forecast-snapshot-title">Checking balance snapshot</h2>
+    <strong id="forecast-opening"></strong>
+    <p class="note" id="forecast-anchor-note"></p>
+    <form method="dialog" class="dialog-actions">
+        <button>Close</button>
+        <button type="button" class="primary" id="update-forecast-balances">Update balances</button>
+    </form>
+</dialog>
+<dialog id="forecast-day-dialog" aria-labelledby="forecast-day-title">
+    <h2 id="forecast-day-title"></h2>
+    <p id="forecast-day-balance"></p>
+    <div id="forecast-day-events"></div>
+    <form method="dialog" class="dialog-actions"><button class="primary">Close</button></form>
+</dialog>
+<dialog id="account-dialog"><form id="account-form"><h2>Update account balances</h2><label class="field">Checking balance ($)<input id="checking-input" type="number" step="0.01" required></label><label class="field">Savings balance ($)<input id="savings-input" type="number" min="0" step="0.01" required></label><label class="field">Balances as of<input id="account-asof" type="date" required></label><p class="note">Enter the balances already showing at your bank. Forecast applies later scheduled activity. Plans on this date are treated as additional moves after this snapshot.</p><div class="dialog-actions"><button type="button" onclick="document.getElementById('account-dialog').close()">Cancel</button><button class="primary">Save balances</button></div></form></dialog>
+<dialog id="transfer-dialog"><form id="transfer-form"><h2>Plan savings → checking</h2><p class="note">This is a forecast only. It does not move money at your bank or count as new income. Reported balances stay unchanged.</p><label class="field">Transfer amount ($)<input id="transfer-amount" type="number" min="0.01" step="0.01" required></label><label class="field">Planned date<input id="transfer-date" type="date" required></label><p class="note" id="transfer-available"></p><p id="transfer-error" role="alert" class="negative"></p><div class="dialog-actions"><button type="button" onclick="document.getElementById('transfer-dialog').close()">Cancel</button><button class="primary">Add to forecast</button></div></form></dialog>
+<dialog id="bill-dialog"><form id="bill-form"><h2 id="dialog-title">Edit bill</h2><label class="field">Bill name<input id="bill-name" required maxlength="100"></label><label class="field">Due day<input id="bill-day" type="number" min="1" max="31" required></label><label class="field">Full monthly amount ($)<input id="bill-amount" type="number" min="0" max="10000000" step="0.01" required></label><label class="field">Who pays<select id="bill-owner"><option value="profileA">Tyler</option><option value="profileB">Partner</option><option value="split">Split 50/50</option></select></label><label class="field">Payment type<select id="bill-kind"><option value="regular">Ongoing bill</option><option value="settled">Settled payment</option><option value="debtplan">Extra-payment debt</option><option value="loan">Loan / fixed-term payment</option></select></label><div id="term-fields"><label class="field">First payment month<input id="bill-start" type="month" min="2000-01" max="2100-12"></label><label class="field">Number of monthly payments<input id="bill-months" type="number" min="1" max="1200" step="1" placeholder="e.g. 12"></label><p class="note" id="term-preview">Leave the month count blank until you know it. The bill will stay active.</p></div><div class="dialog-actions"><button type="button" id="cancel-bill">Cancel</button><button class="primary">Save bill</button></div></form></dialog>
+<dialog id="edit-tip-dialog">
+    <form id="edit-tip-form">
+        <h2>Edit tip</h2>
+        <label class="field">Date earned<input id="edit-tip-date" type="date" required></label>
+        <label class="field">Tips earned ($)<input id="edit-tip-amount" type="number" min="0.01" max="10000000" step="0.01" required></label>
+        <p class="note" id="edit-tip-error" role="status"></p>
+        <div class="dialog-actions">
+            <button type="button" id="cancel-edit-tip">Cancel</button>
+            <button class="primary">Save tip</button>
+        </div>
+    </form>
+</dialog>
+<dialog id="income-source-dialog" aria-labelledby="income-source-title">
+    <h2 id="income-source-title">Choose income to edit</h2>
+    <div class="actions" id="income-source-options"></div>
+    <div class="dialog-actions"><button type="button" id="cancel-income-source">Cancel</button></div>
+</dialog>
+<dialog id="income-dialog" style="max-height:85vh;overflow:auto"><form id="income-form"><h2 id="income-dialog-title">Edit income</h2><label class="field" id="income-pay-field"><span id="income-amount-label">Amount per payment ($)</span><input id="income-amount" type="number" min="0" max="10000000" step="0.01" required></label><p class="note" id="income-help"></p>
+<div id="tips-editor" hidden>
+    <div id="tip-settings"><label class="field">Estimated weekly tips ($) · used when no tips were logged in the last 28 days<input id="tips-estimate" type="number" min="0" max="10000000" step="0.01"></label>
+</div>
+    <div id="tip-log-fields">
+    <p class="note" id="tips-average" aria-live="polite"></p>
+    <label class="field">Date earned<input id="tip-date" type="date"></label>
+    <label class="field">Tips earned ($)<input id="tip-amount" type="number" step="any" inputmode="decimal" placeholder="0.00"></label>
+    <p class="note" id="tip-error" role="status"></p>
+    <ul id="tip-entries"></ul>
+    </div>
+</div><div class="dialog-actions"><button type="button" id="cancel-income">Cancel</button><button class="primary" id="save-income">Save income</button></div></form></dialog>
+
+<script>
+    // Init Date Readout
+    const dateOpts = { year: 'numeric', month: '2-digit', day: '2-digit' };
+    document.getElementById('sys-date').innerText = "SYS.DATE: " + new Date().toLocaleDateString('en-ZA', dateOpts).replace(/\//g, '.');
+
+    // Gear Menu Toggle
+    function toggleSettings() {
+        document.getElementById('settings-menu').classList.toggle('show');
+    }
+    window.addEventListener('click', function(e) {
+        const wrapper = document.getElementById('gear-wrapper');
+        if (wrapper && !wrapper.contains(e.target)) {
+            document.getElementById('settings-menu').classList.remove('show');
+        }
+    });
+
+    // System Anchors
+    const profileAAnchorDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1, 12, 0, 0); 
+    const profileBAnchorDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1, 12, 0, 0); 
+    // ==========================================
+    // FULLY INTERACTIVE DATA STATE 
+    // ==========================================
+    
+const SEED={bills:[],incomes:[{id:'job',name:'Biweekly income',owner:'profileA',amount:0,multiplier:2,schedule:'Biweekly'},{id:'monthly',name:'Monthly income',owner:'profileA',amount:0,multiplier:1,schedule:'1st of the month'},{id:'profileB',name:'Weekly income',owner:'profileB',amount:0,multiplier:4,schedule:'Weekly'}]};
+
+    const defaultIncomes = SEED.incomes.map(i=>({...i,id:i.id==='job'?'profileA':i.id,amt:i.amount,desc:i.schedule}));
+    const defaultExpenses = SEED.bills.map(b=>({...b,amt:b.amount}));
+
+    const defaultVaults = [];
+
+    const defaultLedger = [];
+    // LIVE STATE
+    let isSandbox = false;
+    let realStartBal = localStorage.getItem('tylersApexStartV38')===null ? 0 : Number(localStorage.getItem('tylersApexStartV38'));
+    if(!Number.isFinite(realStartBal))realStartBal=0;
+    let realIncomes = JSON.parse(localStorage.getItem('tylersApexIncScreenshotV1')) || JSON.parse(JSON.stringify(defaultIncomes));
+    
+    let realExpenses = JSON.parse(localStorage.getItem('tylersApexExpScreenshotV1')) || JSON.parse(JSON.stringify(defaultExpenses));
+    let realLedger = JSON.parse(localStorage.getItem('tylersApexLedV38')) || JSON.parse(JSON.stringify(defaultLedger));
+    let realVaults = JSON.parse(localStorage.getItem('tylersApexVaultsV38')) || JSON.parse(JSON.stringify(defaultVaults));
+    
+    try {
+        const draft=JSON.parse(localStorage.getItem('tylers-budget-screenshot-v1'));
+        if(draft && !localStorage.getItem('tylersApexIncScreenshotV1') && Array.isArray(draft.incomes) && Array.isArray(draft.bills)) {
+            realIncomes=draft.incomes.map(i=>({...i,id:i.id==='job'?'profileA':i.id,amt:i.amount,desc:i.schedule}));
+            realExpenses=draft.bills.map(b=>({...b,amt:b.amount}));
+        }
+    } catch(e) {}
+    let budgetView='profileA';
+    const monthKey=(date=new Date())=>date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0');
+    let budgetMonth=monthKey();
+    const monthNumber=m=>{if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(m||''))return NaN;const [y,n]=m.split('-').map(Number);return y*12+n-1;};
+    const monthFromNumber=n=>Math.floor(n/12)+'-'+String(n%12+1).padStart(2,'0');
+    const addMonths=(m,n)=>monthFromNumber(monthNumber(m)+n);
+    const hasTerm=b=>b.kind!=='regular'&&Number.isInteger(b.termMonths)&&b.termMonths>0&&Number.isFinite(monthNumber(b.startMonth));
+    const planStatus=(b,m=budgetMonth)=>!hasTerm(b)?'needs-term':monthNumber(m)<monthNumber(b.startMonth)?'upcoming':monthNumber(m)>=monthNumber(b.startMonth)+b.termMonths?'finished':'active';
+    const billActive=(b,m=budgetMonth)=>!hasTerm(b)||['active'].includes(planStatus(b,m));
+    const isDebt=b=>b.kind!=='regular'&&(b.trackDebt===true||hasTerm(b));
+
+    let scopeBalances={profileA:realStartBal,profileB:0,household:realStartBal};
+    try { const saved=JSON.parse(localStorage.getItem('tylersApexScopeBalancesV1')); if(saved&&['profileA','profileB','household'].every(k=>Number.isFinite(saved[k])))scopeBalances=saved; } catch(e) {}
+    const ACCOUNT_KEY='tylersAccountSnapshotV1';
+    const parseBudgetDate=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12);};
+    const budgetDateKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    const tipPlan = income => income.tips ?? {estimate:0,entries:[]};
+    function recentTips(tips, today=new Date()) {
+        const first=new Date(today);
+        first.setDate(first.getDate()-27);
+        const start=budgetDateKey(first), end=budgetDateKey(today);
+        return tips.entries.filter(entry=>entry.date>=start&&entry.date<=end);
+    }
+    const weeklyTipAverage = entries => Math.round(entries.reduce((sum,entry)=>sum+Math.round(entry.amount*100),0)/4)/100;
+    function plannedIncome(income) {
+        if(income.id!=='profileB') return income.amt;
+        const tips=tipPlan(income);
+        const entries=recentTips(tips);
+        return income.amt+(entries.length?weeklyTipAverage(entries):tips.estimate);
+    }
+    const validBudgetDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&budgetDateKey(parseBudgetDate(s))===s;
+    let accounts={profileA:{checking:0,savings:0,asOf:budgetDateKey(new Date()),specified:true},profileB:{checking:0,savings:0,asOf:budgetDateKey(new Date()),specified:false},transfers:[]};
+    try{const a=JSON.parse(localStorage.getItem(ACCOUNT_KEY));if(a&&['profileA','profileB'].every(v=>a[v]&&Number.isFinite(a[v].checking)&&Number.isFinite(a[v].savings)&&a[v].savings>=0&&validBudgetDate(a[v].asOf))&&Array.isArray(a.transfers)&&a.transfers.every(t=>['profileA','profileB'].includes(t.owner)&&typeof t.id==='string'&&Number.isFinite(t.amount)&&t.amount>0&&validBudgetDate(t.date)))accounts=a;}catch(e){}
+    let realAccountsJSON=JSON.stringify(accounts);
+    const accountCurrency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+    const accountMoney=n=>accountCurrency.format(n);
+    const compactForecastCurrency=new Intl.NumberFormat('en-US',{
+        style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:1,
+    });
+    function forecastTotal(amount){
+        return `<strong class="forecast-full-amount">${accountMoney(amount)}</strong><strong class="forecast-compact-amount" aria-hidden="true">${compactForecastCurrency.format(amount)}</strong>`;
+    }
+    const selectedAccount=()=>budgetView==='household'?{checking:accounts.profileA.checking+accounts.profileB.checking,savings:accounts.profileA.savings+accounts.profileB.savings,asOf:accounts.profileA.asOf>accounts.profileB.asOf?accounts.profileA.asOf:accounts.profileB.asOf,specified:true}:accounts[budgetView];
+    const activeTransfers=()=>accounts.transfers.filter(t=>(budgetView==='household'||t.owner===budgetView)&&t.date>=accounts[t.owner].asOf);
+    const transferAmountOn=date=>activeTransfers().filter(t=>t.date===date).reduce((n,t)=>n+t.amount,0);
+    const savingsAvailable=owner=>accounts[owner].savings-accounts.transfers.filter(t=>t.owner===owner&&t.date>=accounts[owner].asOf).reduce((n,t)=>n+t.amount,0);
+    scopeBalances={profileA:accounts.profileA.checking,profileB:accounts.profileB.checking,household:accounts.profileA.checking+accounts.profileB.checking};
+    function scheduledCheckingDelta(date){
+        const dateStr=budgetDateKey(date),day=date.getDate(),m=monthKey(date),bills=scopedExpenses(m);
+        let income=0;const enabled=o=>budgetView==='household'||budgetView===o;
+        if(enabled('profileA')){if(day===1)income+=incomes.find(i=>i.id==='monthly').amt;if(Math.round((date-profileAAnchorDate)/86400000)>=0&&Math.round((date-profileAAnchorDate)/86400000)%14===0)income+=incomes.find(i=>i.id==='profileA').amt;}
+        if(enabled('profileB')&&Math.round((date-profileBAnchorDate)/86400000)>=0&&Math.round((date-profileBAnchorDate)/86400000)%7===0)income+=plannedIncome(incomes.find(i=>i.id==='profileB'));
+        let out=bills.filter(b=>b.day===day).reduce((n,b)=>n+b.amt,0);
+        if(date.getDay()===1){let mondays=0;for(let d=1;d<=new Date(date.getFullYear(),date.getMonth()+1,0).getDate();d++)if(new Date(date.getFullYear(),date.getMonth(),d,12).getDay()===1)mondays++;out+=bills.filter(b=>b.day==='Weekly').reduce((n,b)=>n+b.amt/mondays,0);}
+        out+=scopedLedger().filter(c=>c.date===dateStr).reduce((n,c)=>n+c.amt,0);
+        return income-out+transferAmountOn(dateStr);
+    }
+
+    const shareAmount=(x,v=budgetView)=>v==='household'||(x.owner||'profileA')===v?x.amt:x.owner==='split'?x.amt/2:0;
+    const scopedExpenses=(m=budgetMonth)=>expenses.filter(x=>billActive(x,m)).filter(x=>budgetView==='household'||(x.owner||'profileA')===budgetView||x.owner==='split').map(x=>({...x,amt:shareAmount(x)}));
+    const scopedLedger=()=>customLedger.filter(x=>budgetView==='household'||(x.owner||'profileA')===budgetView).map(x=>({...x}));
+    const scopedVaults=()=>vaults.filter(x=>budgetView==='household'||(x.owner||'profileA')===budgetView);
+    const scopedIncomes=()=>incomes.filter(x=>budgetView==='household'||x.owner===budgetView);
+    const safeText=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    let startBal = scopeBalances.profileA;
+    let incomes = realIncomes;
+    let expenses = realExpenses;
+    expenses.forEach(b=>{if(!b.kind)b.kind=/settled/i.test(b.name)?'settled':/debtplan/i.test(b.name)?'debtplan':/loan/i.test(b.name)?'loan':'regular';});
+    let customLedger = realLedger;
+    let vaults = realVaults;
+
+    let chartInstance = null;
+    let chartLabels = [];
+    let chartDataBalance = [];
+    let chartDataDanger = [];
+    
+
+    // UI Animation Helper
+    function triggerPop(id) {
+        let el = document.getElementById(id);
+        if(!el) return;
+        el.classList.remove('pop');
+        void el.offsetWidth; 
+        el.classList.add('pop');
+        setTimeout(() => el.classList.remove('pop'), 300);
+    }
+
+    // SANDBOX MODE LOGIC
+    function toggleSandbox() {
+        isSandbox = !isSandbox;
+        const toggleBtn = document.querySelector('.sandbox-toggle');
+        if(isSandbox) {
+            document.body.classList.add('sandbox-mode');
+            document.getElementById('sandbox-indicator').classList.remove('hidden');
+            document.getElementById('sandbox-icon').innerText = "⏹";
+            toggleBtn.style.background = "#9333ea"; toggleBtn.style.color = "#fff";
+            startBal = scopeBalances[budgetView];
+            accounts=JSON.parse(realAccountsJSON);
+            incomes = JSON.parse(JSON.stringify(realIncomes));
+            expenses = JSON.parse(JSON.stringify(realExpenses));
+            customLedger = JSON.parse(JSON.stringify(realLedger));
+            vaults = JSON.parse(JSON.stringify(realVaults));
+        } else {
+            document.body.classList.remove('sandbox-mode');
+            document.getElementById('sandbox-indicator').classList.add('hidden');
+            document.getElementById('sandbox-icon').innerText = "▶";
+            toggleBtn.style.background = "#fff"; toggleBtn.style.color = "#9333ea";
+            startBal = scopeBalances[budgetView];
+            accounts=JSON.parse(realAccountsJSON);
+            incomes = realIncomes;
+            expenses = realExpenses;
+            customLedger = realLedger;
+            vaults = realVaults;
+        }
+        runEngine();
+    }
+
+    // DATA MANAGEMENT
+    function saveData() {
+        if(isSandbox) return;
+        realAccountsJSON=JSON.stringify(accounts);localStorage.setItem(ACCOUNT_KEY,realAccountsJSON);
+        scopeBalances[budgetView]=startBal; localStorage.setItem('tylersApexScopeBalancesV1',JSON.stringify(scopeBalances)); realStartBal=scopeBalances.profileA; realIncomes=incomes; realExpenses=expenses; realLedger=customLedger; realVaults=vaults;
+        localStorage.setItem('tylersApexStartV38', scopeBalances.profileA);
+        localStorage.setItem('tylersApexIncScreenshotV1', JSON.stringify(incomes));
+        localStorage.setItem('tylersApexExpScreenshotV1', JSON.stringify(expenses));
+        localStorage.setItem('tylersApexLedV38', JSON.stringify(customLedger));
+        localStorage.setItem('tylersApexVaultsV38', JSON.stringify(vaults));
+    }
+    
+    // CURRENT-MONTH PROPOSAL PDF GENERATOR
+    window.downloadPDF = function() {
+        const expenses=scopedExpenses(), incomes=scopedIncomes(), customLedger=scopedLedger(), vaults=scopedVaults();
+        let btn = event.target;
+        let oldText = btn.innerText;
+        btn.innerText = "⏳ Generating...";
+        
+        // Grab chart as image
+        const chartCanvas = document.getElementById('balanceChart');
+        const chartImg = chartCanvas ? chartCanvas.toDataURL('image/png', 1.0) : '';
+        
+        const pdfDiv = document.createElement('div');
+        // Force an exact width that maps safely to 8.5x11
+        pdfDiv.style.width = '800px'; 
+        pdfDiv.style.padding = '30px';
+        pdfDiv.style.fontFamily = 'Helvetica, Arial, sans-serif';
+        pdfDiv.style.color = '#0f172a';
+        pdfDiv.style.background = '#ffffff';
+        pdfDiv.style.boxSizing = 'border-box';
+
+        let baseIncStr = document.getElementById('sum-inc').innerText;
+        let baseExpStr = document.getElementById('sum-exp').innerText;
+        let liveBalStr = document.getElementById('live-balance').innerText;
+        let surplusStr = document.getElementById('sum-surplus').innerText;
+
+        // Filter custom ledger for the CURRENT MONTH
+        let today = new Date(Number(budgetMonth.slice(0,4)),Number(budgetMonth.slice(5))-1,1);
+        let currentMonthNum = today.getMonth() + 1;
+        let currentYearNum = today.getFullYear();
+        let monthName = today.toLocaleString('default', { month: 'long' });
+        
+        let monthCustomLedger = customLedger.filter(c => {
+            let parts = c.date.split('-');
+            return parseInt(parts[0]) === currentYearNum && parseInt(parts[1]) === currentMonthNum;
+        });
+
+        // Fixed expenses split into TWO columns for better spacing
+        let sortedExp = expenses.sort((a,b) => (a.day==="Weekly"?-1:b.day==="Weekly"?1:a.day-b.day));
+        let halfExp = Math.ceil(sortedExp.length / 2);
+        let leftExp = sortedExp.slice(0, halfExp);
+        let rightExp = sortedExp.slice(halfExp);
+
+        const renderExpRow = (e) => `
+            <tr>
+                <td style="padding: 6px; border-bottom: 1px solid #f1f5f9; color: #64748b; white-space: nowrap;">${e.day}</td>
+                <td style="padding: 6px; border-bottom: 1px solid #f1f5f9; font-weight: bold; white-space: nowrap;">${e.name}</td>
+                <td style="padding: 6px; border-bottom: 1px solid #f1f5f9; text-align: right; color: #f43f5e; white-space: nowrap;">-$${e.amt.toLocaleString()}</td>
+            </tr>
+        `;
+
+        let html = `
+            <table width="100%" style="border-bottom: 2px solid #4f46e5; margin-bottom: 20px;">
+                <tr>
+                    <td style="padding-bottom: 10px;">
+                        <h1 style="margin: 0; color: #4f46e5; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">BUDGET COMMANDER <span style="color: #8b5cf6;">// APEX</span></h1>
+                        <p style="margin: 4px 0 0 0; color: #64748b; font-size: 12px; text-transform: uppercase; letter-spacing: 1px;">Executive Financial Overview &nbsp;&bull;&nbsp; ${monthName} ${currentYearNum}</p>
+                    </td>
+                </tr>
+            </table>
+
+            <table width="100%" style="margin-bottom: 20px; text-align: center; border-collapse: separate; border-spacing: 8px 0;">
+                <tr>
+                    <td style="background: #f8fafc; border: 1px solid #e2e8f0; border-top: 3px solid #4f46e5; padding: 10px; width: 20%; border-radius: 6px;">
+                        <div style="font-size: 9px; color: #64748b; text-transform: uppercase; font-weight: bold; margin-bottom: 4px;">Live Balance</div>
+                        <div style="font-size: 17px; color: #4f46e5; font-weight: bold;">${liveBalStr}</div>
+                    </td>
+                    <td style="background: #f8fafc; border: 1px solid #e2e8f0; border-top: 3px solid #10b981; padding: 10px; width: 20%; border-radius: 6px;">
+                        <div style="font-size: 9px; color: #64748b; text-transform: uppercase; font-weight: bold; margin-bottom: 4px;">Monthly Income</div>
+                        <div style="font-size: 17px; color: #10b981; font-weight: bold;">${baseIncStr}</div>
+                    </td>
+                    <td style="background: #f8fafc; border: 1px solid #e2e8f0; border-top: 3px solid #f43f5e; padding: 10px; width: 20%; border-radius: 6px;">
+                        <div style="font-size: 9px; color: #64748b; text-transform: uppercase; font-weight: bold; margin-bottom: 4px;">Monthly Expenses</div>
+                        <div style="font-size: 17px; color: #f43f5e; font-weight: bold;">${baseExpStr}</div>
+                    </td>
+                    <td style="background: #f8fafc; border: 1px solid #e2e8f0; border-top: 3px solid #6366f1; padding: 10px; width: 20%; border-radius: 6px;">
+                        <div style="font-size: 9px; color: #64748b; text-transform: uppercase; font-weight: bold; margin-bottom: 4px;">Left Over / Mo</div>
+                        <div style="font-size: 17px; color: ${surplusStr.trim().charAt(0) === '-' ? '#f43f5e' : '#10b981'}; font-weight: bold;">${surplusStr}</div>
+                    </td>
+                </tr>
+            </table>
+
+            <h2 style="font-size:13px">Reported accounts · ${safeText(selectedAccount().asOf)}</h2><p style="font-size:12px">Checking: ${accountMoney(selectedAccount().checking)} · Savings: ${accountMoney(selectedAccount().savings)} · Combined: ${accountMoney(selectedAccount().checking+selectedAccount().savings)}</p><p style="font-size:11px">Savings stays separate from checking. Planned transfers are forecast moves, not new income or actual bank transactions.</p>${activeTransfers().map(t=>`<p style="font-size:11px">Planned ${safeText(t.date)} · savings → checking: ${accountMoney(t.amount)}</p>`).join('')}
+            <h2 style="font-size: 13px; color: #1e293b; text-transform: uppercase; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 10px;">365-Day Trajectory</h2>
+            <div style="border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px; margin-bottom: 20px; text-align: center; background: #fff;">
+                <img src="${chartImg}" style="max-width: 100%; height: 140px; object-fit: contain;">
+            </div>
+
+            <table width="100%" style="margin-bottom: 20px; border-collapse: collapse;">
+                <tr>
+                    <td style="width: 48%; vertical-align: top; padding-right: 2%;">
+                        <h2 style="font-size: 13px; color: #1e293b; text-transform: uppercase; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 8px;">Goal Vaults</h2>
+                        <table width="100%" style="border-collapse: collapse; font-size: 12px;">
+                            ${vaults.map(v => `
+                                <tr style="border-bottom: 1px solid #f1f5f9;">
+                                    <td style="padding: 6px 0;"><strong>${safeText(v.name)}</strong></td>
+                                    <td style="padding: 6px 0; text-align: right; color: #10b981; font-weight: bold;">$${v.saved.toLocaleString()} <span style="color:#94a3b8; font-weight:normal;">/ $${v.target.toLocaleString()}</span></td>
+                                </tr>
+                            `).join('')}
+                        </table>
+                    </td>
+                    <td style="width: 4%;"></td>
+                    <td style="width: 48%; vertical-align: top; padding-left: 2%;">
+                        <h2 style="font-size: 13px; color: #1e293b; text-transform: uppercase; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 8px;">Income</h2>
+                        <table width="100%" style="border-collapse: collapse; font-size: 12px; margin-bottom: 15px;">
+                            ${incomes.map(i => `
+                                <tr style="border-bottom: 1px solid #f1f5f9;">
+                                    <td style="padding: 6px 0;"><strong>${i.name}</strong></td>
+                                    <td style="padding: 6px 0; text-align: right; color: #10b981; font-weight: bold;">$${plannedIncome(i).toLocaleString()}</td>
+                                </tr>
+                            `).join('')}
+                        </table>
+
+                        <h2 style="font-size: 13px; color: #1e293b; text-transform: uppercase; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 8px;">Custom Ledger (${monthName})</h2>
+                        <table width="100%" style="border-collapse: collapse; font-size: 12px;">
+                            ${monthCustomLedger.length === 0 ? '<tr><td style="padding: 6px 0; color: #64748b;">No data injected this month.</td></tr>' : ''}
+                            ${monthCustomLedger.slice(-5).reverse().map(c => `
+                                <tr style="border-bottom: 1px solid #f1f5f9;">
+                                    <td style="padding: 6px 0; color: #64748b; width: 30%;">${c.date}</td>
+                                    <td style="padding: 6px 0;"><strong>${c.name}</strong></td>
+                                    <td style="padding: 6px 0; text-align: right; color: #f43f5e; font-weight: bold;">-$${c.amt.toLocaleString()}</td>
+                                </tr>
+                            `).join('')}
+                        </table>
+                    </td>
+                </tr>
+            </table>
+
+            <h2 style="font-size: 13px; color: #1e293b; text-transform: uppercase; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 8px;">Fixed Expense Ledger (Monthly)</h2>
+            <table width="100%" style="border-collapse: collapse;">
+                <tr>
+                    <td style="width: 48%; vertical-align: top; padding-right: 2%;">
+                        <table width="100%" style="border-collapse: collapse; font-size: 11px; text-align: left;">
+                            <tr style="background: #f1f5f9;">
+                                <th style="padding: 6px; border: 1px solid #e2e8f0;">Day</th>
+                                <th style="padding: 6px; border: 1px solid #e2e8f0;">Item Name</th>
+                                <th style="padding: 6px; border: 1px solid #e2e8f0; text-align: right;">Amount</th>
+                            </tr>
+                            ${leftExp.map(renderExpRow).join('')}
+                        </table>
+                    </td>
+                    <td style="width: 4%;"></td>
+                    <td style="width: 48%; vertical-align: top; padding-left: 2%;">
+                        <table width="100%" style="border-collapse: collapse; font-size: 11px; text-align: left;">
+                            <tr style="background: #f1f5f9;">
+                                <th style="padding: 6px; border: 1px solid #e2e8f0;">Day</th>
+                                <th style="padding: 6px; border: 1px solid #e2e8f0;">Item Name</th>
+                                <th style="padding: 6px; border: 1px solid #e2e8f0; text-align: right;">Amount</th>
+                            </tr>
+                            ${rightExp.map(renderExpRow).join('')}
+                        </table>
+                    </td>
+                </tr>
+            </table>
+        `;
+        
+        pdfDiv.innerHTML = html;
+        
+        const wrapper = document.createElement('div');
+        wrapper.style.position = 'absolute';
+        wrapper.style.left = '-9999px';
+        wrapper.style.top = '0';
+        document.body.appendChild(wrapper);
+        wrapper.appendChild(pdfDiv);
+
+        const opt = {
+            margin:       0.4,
+            filename:     `Budget_Commander_${monthName}_${currentYearNum}.pdf`,
+            image:        { type: 'jpeg', quality: 0.98 },
+            html2canvas:  { scale: 2, useCORS: true },
+            jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
+        };
+        
+        html2pdf().set(opt).from(pdfDiv).save().then(() => {
+            document.body.removeChild(wrapper);
+            btn.innerText = oldText;
+        });
+    }
+
+    // UI HELPERS
+    function getOrdinal(n) {
+        if (n === "Weekly") return "Weekly";
+        let s = ["th", "st", "nd", "rd"], v = n % 100;
+        return n + (s[(v - 20) % 10] || s[v] || s[0]);
+    }
+
+    let forecastMonths=[];
+    let selectedForecastMonth=0;
+    let forecastPlanningMonth='';
+    let forecastNeedsRender=false;
+    let chartNeedsUpdate=false;
+
+    function renderForecastCalendar(){
+        if(!forecastNeedsRender)return;
+        const monthPicker=document.getElementById('forecast-month');
+        monthPicker.replaceChildren(...forecastMonths.map(({label},index)=>new Option(label,index)));
+        showForecastMonth(selectedForecastMonth);
+        forecastNeedsRender=false;
+    }
+
+    function showForecastMonth(index){
+        const month=forecastMonths[index];
+        if(!month)return;
+        selectedForecastMonth=index;
+        document.getElementById('forecast-month').value=String(index);
+        document.getElementById('forecast-prev').disabled=index===0;
+        document.getElementById('forecast-next').disabled=index===forecastMonths.length-1;
+        document.getElementById('calendar-body').innerHTML=month.markup;
+    }
+
+    document.getElementById('forecast-month').onchange=e=>showForecastMonth(Number(e.target.value));
+    document.getElementById('forecast-prev').onclick=()=>showForecastMonth(selectedForecastMonth-1);
+    document.getElementById('forecast-next').onclick=()=>showForecastMonth(selectedForecastMonth+1);
+    const forecastSnapshot=document.getElementById('forecast-snapshot-dialog');
+    document.getElementById('show-forecast-snapshot').onclick=()=>forecastSnapshot.showModal();
+    document.getElementById('update-forecast-balances').onclick=()=>{
+        forecastSnapshot.close();
+        editStartBal();
+    };
+    document.getElementById('calendar-body').onclick=e=>{
+        const button=e.target.closest('.forecast-day');
+        if(!button)return;
+        document.getElementById('forecast-day-title').textContent=button.dataset.day;
+        document.getElementById('forecast-day-balance').textContent=button.dataset.balance==='--'
+            ? 'Projected balance unavailable before the account snapshot.'
+            : 'Projected checking balance '+button.dataset.balance;
+        const events=button.parentElement.querySelector('template').content.cloneNode(true);
+        document.getElementById('forecast-day-events').replaceChildren(
+            events.hasChildNodes()?events:'No scheduled activity.'
+        );
+        document.getElementById('forecast-day-dialog').showModal();
+    };
+
+    function refreshChart(){
+        if(!chartInstance){initChart();return;}
+        if(!chartNeedsUpdate)return;
+        chartInstance.data.labels=chartLabels;
+        chartInstance.data.datasets[0].data=chartDataBalance;
+        chartInstance.data.datasets[1].data=chartDataDanger;
+        chartInstance.update('none');
+        chartNeedsUpdate=false;
+    }
+
+    function switchTab(t) {
+        ['dashboard', 'calendar', 'chart', 'debt', 'vault'].forEach(view => {
+            let el = document.getElementById('view-' + view);
+            if(el) el.classList.add('hidden');
+        });
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById('view-' + t).classList.remove('hidden');
+        let tabBtn = document.getElementById('tab-' + (t==='dashboard'?'dash':t==='calendar'?'cal':t));
+        if(tabBtn) tabBtn.classList.add('active');
+        window.scrollTo(0,0); 
+        if(t==='calendar')renderForecastCalendar();
+        if(t==='chart')requestAnimationFrame(refreshChart);
+    }
+
+    // INTERACTIVE ACTIONS
+    window.editStartBal=()=>editAccountBalances();
+
+    window.editInc = function(id) {
+        let inc = incomes.find(i => i.id === id);
+        if(inc) {
+            let n = prompt(`Update amount for ${inc.name}:`, inc.amt);
+            if(n !== null && !isNaN(n)) { inc.amt = parseFloat(n); saveData(); runEngine(); }
+        }
+    }
+
+    window.editExpDay = function(index) {
+        let exp = expenses[index];
+        if (exp) {
+            let d = prompt(`Update day for ${exp.name} (1-31, or 'Weekly'):`, exp.day);
+            if (d !== null) {
+                if (d.toLowerCase() === 'weekly') {
+                    exp.day = 'Weekly';
+                } else {
+                    let parsed = parseInt(d);
+                    if (!isNaN(parsed) && parsed >= 1 && parsed <= 31) exp.day = parsed;
+                    else return alert("Invalid day. Must be 1-31 or 'Weekly'.");
+                }
+                saveData(); runEngine();
+            }
+        }
+    }
+
+    window.editExpName = function(index) {
+        let exp = expenses[index];
+        if (exp) {
+            let n = prompt(`Update name for ${exp.name}:`, exp.name);
+            if (n !== null && n.trim() !== "") { exp.name = n; saveData(); runEngine(); }
+        }
+    }
+
+    window.editExpAmt = function(index) {
+        let exp = expenses[index];
+        if (exp) {
+            let promptText = exp.day === "Weekly" ? `Update COMBINED MONTHLY total for ${exp.name}:` : `Update monthly amount for ${exp.name}:`;
+            let n = prompt(promptText, exp.amt);
+            if (n !== null && !isNaN(n)) { exp.amt = parseFloat(n); saveData(); runEngine(); }
+        }
+    }
+
+    window.editCustomDate = function(index) {
+        let n = prompt("Update date (Format: YYYY-MM-DD):", customLedger[index].date);
+        if(n !== null && n.trim() !== "") { customLedger[index].date = n; saveData(); runEngine(); }
+    }
+
+    window.editCustomName = function(index) {
+        let n = prompt("Update custom transaction name:", customLedger[index].name);
+        if(n !== null && n.trim() !== "") { customLedger[index].name = n; saveData(); runEngine(); }
+    }
+
+    window.editCustomAmt = function(index) {
+        let n = prompt("Update custom transaction amount:", customLedger[index].amt);
+        if(n !== null && !isNaN(n)) { customLedger[index].amt = parseFloat(n); saveData(); runEngine(); }
+    }
+
+    function addCustomTransaction() {
+        const d = document.getElementById('cust-date').value;
+        const n = document.getElementById('cust-name').value;
+        const a = document.getElementById('cust-amt').value;
+        if(!d || !n || !a) return alert("Missing fields.");
+        customLedger.push({ date: d, name: n, amt: parseFloat(a), owner: budgetView==='profileB'?'profileB':'profileA' });
+        saveData();
+        document.getElementById('cust-name').value = ""; document.getElementById('cust-amt').value = "";
+        runEngine();
+    }
+
+    window.deleteCustom = function(index) { customLedger.splice(index, 1); saveData(); runEngine(); }
+
+    window.addVault = function() {
+        let n = prompt("Goal Vault Name:");
+        if(!n) return;
+        let t = prompt("Target Amount ($):");
+        if(!t || isNaN(t)) return;
+        vaults.push({name: n, target: parseFloat(t), saved: 0,owner:budgetView==='profileB'?'profileB':'profileA'});
+        saveData(); runEngine();
+    }
+
+    window.interactVault = function(index) {
+        let action = prompt("Type '1' to Edit Target Amount. Type '2' to DELETE this Vault.");
+        if(action === '1') {
+            let t = prompt("New Target Amount ($):", vaults[index].target);
+            if(t !== null && !isNaN(t)) { vaults[index].target = parseFloat(t); saveData(); runEngine(); }
+        } else if(action === '2') {
+            if(confirm(`Are you sure you want to delete the ${vaults[index].name} vault?`)) {
+                vaults.splice(index, 1); saveData(); runEngine();
+            }
+        }
+    }
+
+    // THE QUANTUM ENGINE
+    function runEngine() {
+        startBal=selectedAccount().checking;
+        const forecastAnchor=parseBudgetDate(selectedAccount().asOf);
+        const expenses=scopedExpenses(), customLedger=scopedLedger(), vaults=scopedVaults();
+        document.getElementById('forecast-opening').innerText=accountMoney(startBal)+' as of '+selectedAccount().asOf;
+        document.getElementById('forecast-anchor-note').textContent='Forecast starts after the '+selectedAccount().asOf+' balance snapshot. Earlier bills and income are not charged again. Same-day transfer plans are additional moves after this snapshot.';
+        const personEnabled=owner=>budgetView==='household'||budgetView===owner;
+        renderFront();
+        chartLabels = []; chartDataBalance = []; chartDataDanger = [];
+        
+        let profileAAmt = personEnabled('profileA') ? incomes.find(i=>i.id==='profileA').amt : 0;
+        let vaAmt = personEnabled('profileA') ? incomes.find(i=>i.id==='monthly').amt : 0;
+        let profileBAmt = personEnabled('profileB') ? plannedIncome(incomes.find(i=>i.id==='profileB')) : 0;
+
+        let baseExpenseTotal = expenses.reduce((s,x)=>s+x.amt,0);
+        document.getElementById('sum-exp').innerText='$'+baseExpenseTotal.toLocaleString();
+        let baseIncomeTotal=vaAmt+profileAAmt*2+profileBAmt*4;
+        document.getElementById('sum-inc').innerText='$'+baseIncomeTotal.toLocaleString();
+        // ===== MONEY LEFT OVER (live - reacts to injected AND removed custom data) =====
+        let recurringSurplus = baseIncomeTotal - baseExpenseTotal;   // stable "typical month"
+        let nowD = new Date(Number(budgetMonth.slice(0,4)),Number(budgetMonth.slice(5))-1,1);
+        let curMonth = nowD.getMonth() + 1, curYear = nowD.getFullYear();
+        let monthName = nowD.toLocaleString('default', {month: 'long'});
+
+        // custom-ledger entries that land inside the current calendar month
+        let thisMonthEntries = customLedger.filter(c => {
+            let p = (c.date || "").split('-');
+            return parseInt(p[0]) === curYear && parseInt(p[1]) === curMonth;
+        });
+        let thisMonthOneOffs = thisMonthEntries.reduce((s, c) => s + (parseFloat(c.amt) || 0), 0);
+        let otherMonthCount = customLedger.length - thisMonthEntries.length;
+
+        // headline = typical month minus everything injected for THIS month.
+        // Inject a custom entry and this drops; delete it and it climbs straight back.
+        let liveSurplus = recurringSurplus - thisMonthOneOffs;
+
+        let goodColor = "var(--success)", badColor = "var(--danger)";
+        let fmtMoney = (n) => (n >= 0 ? "+$" : "-$") + Math.abs(Math.round(n)).toLocaleString();
+
+        let surplusEl = document.getElementById('sum-surplus');
+        let surplusCard = document.getElementById('surplus-card');
+        let surplusSub = document.getElementById('surplus-sub');
+        if(surplusEl) {
+            let newSurplusStr = fmtMoney(liveSurplus);
+            if(surplusEl.innerText !== newSurplusStr) { surplusEl.innerText = newSurplusStr; triggerPop('sum-surplus'); }
+            surplusEl.style.color = liveSurplus >= 0 ? goodColor : badColor;
+        }
+        if(surplusCard) surplusCard.style.borderLeftColor = liveSurplus >= 0 ? goodColor : badColor;
+        if(surplusSub) {
+            let bits = ["Typical month " + fmtMoney(recurringSurplus)];
+            if(thisMonthEntries.length > 0) {
+                bits.push(monthName + ": " + thisMonthEntries.length + " custom " +
+                    (thisMonthEntries.length === 1 ? "entry" : "entries") + " " + fmtMoney(-thisMonthOneOffs));
+            } else {
+                bits.push("no custom entries dated in " + monthName);
+            }
+            if(otherMonthCount > 0) {
+                bits.push(otherMonthCount + " more dated other months (see Forecast)");
+            }
+            surplusSub.innerHTML = bits.join(" &middot; ");
+        }
+
+        vaults.forEach(v => v.saved = 0);
+
+        // 3. Custom Ledger (FULLY INTERACTIVE CELLS)
+        const ledgerList = document.getElementById('custom-ledger-list');
+        ledgerList.innerHTML = customLedger.sort((a,b) => new Date(a.date) - new Date(b.date)).map((c) => {
+            const i=window.ledgerIndex(c);
+            if(c.name.toLowerCase().startsWith("vault:")) {
+                let vName = c.name.split(":")[1].trim().toLowerCase();
+                let vMatch = vaults.find(v => v.name.toLowerCase() === vName);
+                if(vMatch) vMatch.saved += c.amt;
+            }
+            return `
+            <tr>
+                <td class="editable" onclick="editCustomDate(${i})" style="color: var(--text-sub); font-size: 0.8rem; font-weight:800; width:90px;">${c.date}</td>
+                <td class="editable" onclick="editCustomName(${i})"><span class="ev-custom" style="padding:4px 8px; border-radius:6px; font-size:0.7rem; font-weight:800; text-transform:uppercase;">${safeText(c.name)}</span></td>
+                <td class="editable" onclick="editCustomAmt(${i})" style="text-align:right; font-weight:800; color:var(--danger); font-size: 0.95rem; font-family: 'JetBrains Mono', monospace;">-$${c.amt.toLocaleString()}</td>
+                <td style="text-align:right; width:40px;"><button class="btn-danger" onclick="deleteCustom(${i})">✕</button></td>
+            </tr>`
+        }).join('');
+
+        // 4. Render Vaults
+        let vHtml = vaults.map((v) => {
+            const i=window.vaultIndex(v);
+            let pct = Math.min((v.saved / v.target) * 100, 100);
+            return `
+            <div class="vault-card glass-panel editable-card" onclick="interactVault(${i})">
+                <div class="debt-header-wrap" style="margin-bottom:15px; align-items:center;">
+                    <div class="debt-title-box"><strong style="font-size:1.1rem;">${safeText(v.name)}</strong></div>
+                    <div class="debt-val-box"><strong style="color:var(--success); font-family:'JetBrains Mono', monospace; font-size:1.1rem; text-shadow:0 0 10px var(--success-glow);">$${v.saved.toLocaleString()} <span style="color:var(--text-sub); font-size:0.75rem;">/ $${v.target.toLocaleString()}</span></strong></div>
+                </div>
+                <div class="vault-bar-bg"><div class="vault-bar-fill" style="width:${pct}%;"></div></div>
+            </div>`;
+        }).join('');
+        vHtml += `<div class="vault-card glass-panel" style="display:flex; justify-content:center; align-items:center; border-style:dashed; cursor:pointer; background:transparent; border-color:var(--border);" onclick="addVault()"><strong style="color:var(--primary); font-size:1.1rem;">+ CREATE VAULT</strong></div>`;
+        document.getElementById('vault-list').innerHTML = vHtml;
+
+        const ledgerByDate=new Map();
+        for(const entry of customLedger){
+            if(!ledgerByDate.has(entry.date))ledgerByDate.set(entry.date,[]);
+            ledgerByDate.get(entry.date).push(entry);
+        }
+        const entriesOn=date=>ledgerByDate.get(date)??[];
+
+        // 5. True Calendar Math & Danger Scan
+        const todayDate = new Date(); 
+        const normToday = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate(), 12, 0, 0);
+        
+        let bal=startBal+transferAmountOn(selectedAccount().asOf),liveEstimatedBalance=bal;
+        const selectedFirst=new Date(Number(budgetMonth.slice(0,4)),Number(budgetMonth.slice(5))-1,1,12);
+        const cursor=new Date(forecastAnchor);cursor.setDate(cursor.getDate()+1);
+        while(cursor<selectedFirst){bal+=scheduledCheckingDelta(cursor);cursor.setDate(cursor.getDate()+1);}
+ 
+        
+        let minGlobalBalance = Infinity; let minGlobalDate = "";
+
+        
+        function generateMonth(monthPrefix, monthNum, yearNum) {
+            const expenses=scopedExpenses(yearNum+'-'+String(monthNum).padStart(2,'0'));
+            let firstDayOfWeek = new Date(yearNum, monthNum - 1, 1).getDay();
+            let daysInMonth = new Date(yearNum, monthNum, 0).getDate();
+            let weekStartDays = [];
+            for (let d = 1; d <= daysInMonth; d++) { if (new Date(yearNum, monthNum - 1, d, 12, 0, 0).getDay() === 1) weekStartDays.push(d); }
+            
+            let exactMonthInc=0,exactMonthExp=0;
+            const plannedTransferTotal=activeTransfers().filter(t=>t.date.slice(0,7)===yearNum+'-'+String(monthNum).padStart(2,'0')).reduce((n,t)=>n+t.amount,0);
+            
+            for (let i = 1; i <= daysInMonth; i++) {
+                let iterDate = new Date(yearNum, monthNum - 1, i, 12, 0, 0);
+                let dateStr = `${yearNum}-${String(monthNum).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+                
+                if (personEnabled('profileA') && Math.round((iterDate - profileAAnchorDate) / 86400000) % 14 === 0) exactMonthInc += profileAAmt;
+                if (personEnabled('profileB') && Math.round((iterDate - profileBAnchorDate) / 86400000) % 7 === 0) exactMonthInc += profileBAmt;
+                if (personEnabled('profileA') && i === 1) exactMonthInc += vaAmt; 
+
+                
+                let dailyExpList = expenses.filter(x => x.day === i).map(x => ({...x}));
+                if (weekStartDays.includes(i)) expenses.filter(x => x.day === "Weekly").forEach(we => dailyExpList.push({ name: we.name, amt: we.amt / weekStartDays.length }));
+                
+                exactMonthExp += dailyExpList.reduce((s, x) => s + x.amt, 0) + entriesOn(dateStr).reduce((s, x) => s + x.amt, 0);
+            }
+            
+            let exactNet=exactMonthInc-exactMonthExp+plannedTransferTotal;
+            let utilRatio = exactMonthInc > 0 ? (exactMonthExp / exactMonthInc) * 100 : 0;
+            
+            let mHtml = `
+                <div class="month-stats" role="region" aria-label="Forecast monthly totals">
+                    <span class="cs-chip">In ${forecastTotal(exactMonthInc)}</span>
+                    <span class="cs-chip">Out ${forecastTotal(exactMonthExp)}</span>
+                    <span class="cs-chip">Net ${forecastTotal(exactNet)}</span>
+                    <span class="cs-chip">Income used <strong>${exactMonthInc>0?utilRatio.toFixed(1)+'%':'—'}</strong></span>
+                    ${plannedTransferTotal?`<span class="cs-chip">From savings ${forecastTotal(plannedTransferTotal)}</span>`:''}
+                </div>
+                <div class="calendar-wrapper"><div class="calendar-grid">
+                <div class="cal-header">Sun</div><div class="cal-header">Mon</div><div class="cal-header">Tue</div><div class="cal-header">Wed</div><div class="cal-header">Thu</div><div class="cal-header">Fri</div><div class="cal-header">Sat</div>`;
+            
+            for (let i = 0; i < firstDayOfWeek; i++) mHtml += `<div class="cal-day empty"></div>`;
+            
+            for (let i = 1; i <= daysInMonth; i++) {
+                let iterDate = new Date(yearNum, monthNum - 1, i, 12, 0, 0);
+                let dateStr = `${yearNum}-${String(monthNum).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+                
+                // MATH ANCHOR vs VISUAL ANCHOR
+                let isBeforeMathAnchor = iterDate < forecastAnchor;
+                let isMathAnchorDay = iterDate.getTime()===forecastAnchor.getTime();
+                let isPast = iterDate < normToday;
+
+                let incTotal = 0;
+                const dayEvents=[];
+                
+                if (personEnabled('profileA') && i === 1) {
+                    incTotal += vaAmt; 
+                    dayEvents.push(`<div class="event ev-inc">+Monthly income $${Math.round(vaAmt)}</div>`);
+                }
+                if (personEnabled('profileA') && Math.round((iterDate - profileAAnchorDate) / 86400000) >= 0 && Math.round((iterDate - profileAAnchorDate) / 86400000) % 14 === 0) {
+                    incTotal += profileAAmt;
+                    let nm = incomes.find(inc=>inc.id==='profileA').name.replace(' (Bi-Weekly)','');
+                    dayEvents.push(`<div class="event ev-inc">+${nm} $${Math.round(profileAAmt)}</div>`);
+                }
+                if (personEnabled('profileB') && Math.round((iterDate - profileBAnchorDate) / 86400000) >= 0 && Math.round((iterDate - profileBAnchorDate) / 86400000) % 7 === 0) {
+                    incTotal += profileBAmt;
+                    let km = incomes.find(inc=>inc.id==='profileB').name.replace(' (Weekly)','');
+                    dayEvents.push(`<div class="event ev-inc">+${km} $${Math.round(profileBAmt)}</div>`);
+                }
+                
+                let dExp = expenses.filter(x => x.day === i).map(x => ({...x}));
+                if (weekStartDays.includes(i)) {
+                    expenses.filter(x => x.day === "Weekly").forEach(we => {
+                        dExp.push({ name: we.name, amt: we.amt / weekStartDays.length });
+                    });
+                }
+                
+                dExp.forEach(e => {
+                    let dName = e.name.replace("'s CC", " CC");
+                    dayEvents.push(`<div class="event ev-exp">-${safeText(dName)} $${Math.round(e.amt)}</div>`);
+                });
+
+                let expTotal = dExp.reduce((s, x) => s + x.amt, 0);
+                
+                
+                let cLedger = entriesOn(dateStr);
+                cLedger.forEach(c => {
+                    let cName = c.name.replace(" Extra", "+");
+                    dayEvents.push(`<div class="event ev-custom">-${safeText(cName)} $${Math.round(c.amt)}</div>`);
+                });
+                let custTotal = cLedger.reduce((s, x) => s + x.amt, 0);
+                expTotal += custTotal;
+
+                const plannedTransfer=transferAmountOn(dateStr);
+                if(plannedTransfer)dayEvents.push(`<div class="event ev-custom">+From savings $${plannedTransfer.toLocaleString()}</div>`);
+                let displayBal = "--";
+
+                // MATH CALCULATIONS
+                if (!isBeforeMathAnchor) {
+                    if (isMathAnchorDay) bal=startBal+transferAmountOn(dateStr);
+                    else bal=bal+incTotal-expTotal+transferAmountOn(dateStr);
+                    displayBal=accountMoney(bal);
+
+                    if(bal < minGlobalBalance) { minGlobalBalance = bal; minGlobalDate = `${monthPrefix} ${i}, ${yearNum}`; }
+                    
+                    if (iterDate <= normToday) {
+                        liveEstimatedBalance = bal;
+                        
+                    }
+                    chartLabels.push(`${monthPrefix} ${i}`); 
+                    chartDataBalance.push(bal); 
+                    chartDataDanger.push(4000); 
+                }
+                
+                const activity=dayEvents.length;
+                const markers=[
+                    incTotal!==0&&['income','+','Income'],
+                    (dExp.length>0||cLedger.length>0)&&['expense','−','Bills or transactions'],
+                    plannedTransfer!==0&&['transfer','↔','Savings transfer'],
+                ].filter(Boolean);
+                const dayType=markers.length===1?markers[0][0]:markers.length?'mixed':'';
+                const dateLabel=monthPrefix+' '+i+', '+yearNum;
+                const isToday=iterDate.getTime()===normToday.getTime();
+                mHtml += `<div class="cal-day ${isPast?'past':''} ${dayType}">
+                    <button type="button" class="forecast-day" data-day="${dateLabel}" data-balance="${displayBal}"
+                        ${isToday?'aria-current="date"':''}
+                        aria-label="${dateLabel}, ${activity} ${activity===1?'entry':'entries'}${markers.length?', '+markers.map(marker=>marker[2]).join(', '):''}, view details">
+                        <span class="cal-num">${i}</span>
+                        ${markers.length?`<span class="day-markers" aria-hidden="true">${markers.map(([type,symbol,label])=>`<span class="day-marker ${type}" title="${label}">${symbol}</span>`).join('')}</span>`:''}
+                        <span class="cal-bal">${displayBal}</span>
+                    </button>
+                    <template>${dayEvents.join('')}</template>
+                </div>`;
+            }
+            return mHtml + `</div></div>`; 
+        }
+
+        const mNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        let cMo=Number(budgetMonth.slice(5)),cYr=Number(budgetMonth.slice(0,4)); 
+        if(forecastPlanningMonth!==budgetMonth){
+            forecastPlanningMonth=budgetMonth;
+            selectedForecastMonth=0;
+        }
+        forecastMonths=[];
+        for(let m=0;m<12;m++){
+            const month=mNames[cMo-1];
+            forecastMonths.push({label:month+' '+cYr,markup:generateMonth(month,cMo,cYr)});
+            if(++cMo>12){cMo=1;cYr++;}
+        }
+        forecastNeedsRender=true;
+        if(!document.getElementById('view-calendar').classList.contains('hidden'))renderForecastCalendar();
+
+        // Apply Top Numbers w/ Animations
+        let balStr=accountMoney(liveEstimatedBalance);
+        if(document.getElementById('live-balance').innerText !== balStr) { document.getElementById('live-balance').innerText = balStr; triggerPop('live-balance'); }
+        
+        // Alert Banner & HUD AI Status
+        const alertBanner = document.getElementById('alert-banner');
+        const sysStatus = document.getElementById('sys-status');
+        if(minGlobalBalance < 4000) {
+            alertBanner.innerHTML = `<span>⚠️ <strong>Forecast note:</strong> Liquidity drops to <strong>$${Math.round(minGlobalBalance).toLocaleString()}</strong> on ${minGlobalDate}.</span>`;
+            alertBanner.classList.remove('hidden');
+            sysStatus.className = "status-chip status-warning"; sysStatus.innerHTML = "● Check forecast";
+        } else { 
+            alertBanner.classList.add('hidden'); 
+            sysStatus.className = "status-chip status-optimal"; sysStatus.innerHTML = "● Plan ready";
+        }
+        
+        chartNeedsUpdate=true;
+        if(!document.getElementById('view-chart').classList.contains('hidden'))refreshChart();
+    }
+
+    function initChart() {
+        if(chartInstance || typeof Chart==='undefined') return; 
+        chartNeedsUpdate=false;
+        const ctx = document.getElementById('balanceChart').getContext('2d');
+        
+        let gradient = ctx.createLinearGradient(0, 0, 0, 400);
+        gradient.addColorStop(0, 'rgba(79, 70, 229, 0.2)');
+        gradient.addColorStop(1, 'rgba(79, 70, 229, 0.0)');
+
+        chartInstance = new Chart(ctx, {
+            type: 'line', 
+            data: { 
+                labels: chartLabels, 
+                datasets: [
+                    { label: 'Bank Balance', data: chartDataBalance, borderColor: '#4f46e5', backgroundColor: gradient, borderWidth: 3, pointRadius: 0, fill: true, tension: 0.4, yAxisID: 'y' },
+                    { label: 'Danger Zone ($4k)', data: chartDataDanger, borderColor: '#f59e0b', borderDash: [5, 5], borderWidth: 2, pointRadius: 0, fill: false, tension: 0, yAxisID: 'y' }
+                ] 
+            },
+            options: { 
+                responsive: true, maintainAspectRatio: false, 
+                interaction: { mode: 'index', intersect: false },
+                plugins: { 
+                    legend: { display: true, position: 'top', labels: {color: '#0f172a', font: {family: 'Plus Jakarta Sans', weight: 'bold'}} }, 
+                    tooltip: { backgroundColor: 'rgba(255, 255, 255, 0.95)', titleColor: '#0f172a', bodyColor: '#0f172a', titleFont: {family: 'Plus Jakarta Sans'}, bodyFont: {family: "'JetBrains Mono', monospace", size: 13}, padding: 12, cornerRadius: 8, borderColor: 'rgba(0,0,0,0.1)', borderWidth: 1 } 
+                }, 
+                scales: { 
+                    y: { type: 'linear', display: true, position: 'left', grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#64748b', font: {family: "'JetBrains Mono', monospace"} } }, 
+                    x: { grid: { display: false }, ticks: { color: '#64748b', maxTicksLimit: 12 } } 
+                } 
+            }
+        });
+    }
+
+
+    window.ledgerIndex=c=>customLedger.findIndex(x=>x.date===c.date && x.name===c.name && x.amt===c.amt && (x.owner||'profileA')===(c.owner||'profileA'));
+    window.vaultIndex=v=>vaults.indexOf(v);
+
+        (()=>{
+        const $=id=>document.getElementById(id),money=accountMoney;
+        let editingBill=null,editingIncome=null,draftTips=null,loggingTips=false;
+        const totals=v=>{let income=incomes.filter(i=>v==='household'||i.owner===v).reduce((s,i)=>s+plannedIncome(i)*i.multiplier,0),bills=expenses.filter(b=>billActive(b)).reduce((s,b)=>s+shareAmount(b,v),0),custom=customLedger.filter(c=>c.date.slice(0,7)===budgetMonth&&(v==='household'||(c.owner||'profileA')===v)).reduce((s,c)=>s+c.amt,0);return{income,bills,custom,left:income-bills-custom};};
+        let workspace='overview';
+        function selectWorkspace(section){
+            workspace=section;
+            document.querySelectorAll('[data-workspace]').forEach(button=>{
+                button.setAttribute('aria-pressed',String(button.dataset.workspace===section));
+            });
+            document.querySelectorAll('[data-workspace-panel]').forEach(panel=>{
+                panel.classList.toggle('workspace-inactive',panel.dataset.workspacePanel!==section);
+            });
+        }
+
+        document.querySelector('.workspace-nav').onclick=e=>{
+            const button=e.target.closest('[data-workspace]');
+            if(button)selectWorkspace(button.dataset.workspace);
+        };
+        $('view-bills').onclick=()=>{
+            selectWorkspace('bills');
+            document.querySelector('[data-workspace=bills]').focus();
+        };
+
+        function setView(v){if(!isSandbox){scopeBalances[budgetView]=startBal;} budgetView=v;startBal=scopeBalances[v];runEngine();}
+        window.renderFront=()=>{
+            renderAccounts();
+            const view=budgetView,t=totals(view),visible=expenses.filter(b=>billActive(b)).filter(b=>view==='household'||(b.owner||'profileA')===view||b.owner==='split').slice().sort((a,b)=>a.day-b.day);
+            document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
+            $('log-tips').hidden=view!=='profileB';
+            $('transaction-name-note').hidden=view==='profileB';
+            $('income-panel').hidden=view==='profileB';
+            document.querySelector('[data-workspace=tips]').hidden=view!=='profileB';
+            $('dashboard-tips').hidden=view!=='profileB';
+            if(view!=='profileB'&&workspace==='tips')selectWorkspace('overview');
+            if(view==='profileB')renderDashboardTips();
+            $('income-total').textContent=money(t.income);$('bills-total').textContent=money(t.bills);$('left-total').textContent=money(t.left);$('left-total').classList.toggle('negative',t.left<0);$('bill-count').textContent=visible.length+' active bills';$('visible-count').textContent='('+visible.length+')';$('table-total').textContent=money(t.bills);$('weekly').textContent=money(t.left*12/52);
+            $('budget-month').value=budgetMonth; $('plan-title').textContent=t.left>=0?'A little breathing room.':'Let’s make a little more room.';$('plan-note').textContent=(t.income?Math.round(t.bills/t.income*100):0)+'% of planned income goes to bills. '+(t.left>=0?'Custom entries this month: '+money(t.custom)+'. Give the rest a job: savings, spending, or a cushion.':'Review your amounts and assignments.');$('bill-bar').style.width=Math.min(100,t.income?t.bills/t.income*100:100)+'%';
+            $('people').hidden=view!=='household';$('people').innerHTML=['profileA','profileB'].map(v=>{const p=totals(v);return `<div class="person ${v}"><h3>${v==='profileA'?'Tyler':'Partner'}</h3><dl><dt>Monthly income</dt><dd>${money(p.income)}</dd><dt>Assigned bills</dt><dd>${money(p.bills)}</dd><dt>Left after bills</dt><dd class="green">${money(p.left)}</dd></dl></div>`;}).join('');
+            $('bills').innerHTML=visible.map(b=>`<tr><td class="day">${getOrdinal(b.day)}</td><td><button class="cell" data-edit="${safeText(b.id)}">${safeText(b.name)}</button>${hasTerm(b)?'<div class="billnote">Final payment '+safeText(addMonths(b.startMonth,b.termMonths-1))+'</div>':''}${b.owner==='split'&&view!=='household'?'<div class="billnote">Your half of '+money(b.amt)+'</div>':''}</td><td class="right"><button class="cell" data-edit="${safeText(b.id)}">${money(shareAmount(b))}</button></td><td><select class="owner ${b.owner}" data-owner="${safeText(b.id)}" aria-label="Who pays ${safeText(b.name)}">${['profileA','split','profileB'].map(o=>`<option value="${o}" ${b.owner===o?'selected':''}>${o==='profileA'?'Tyler':o==='profileB'?'Partner':'Split 50/50'}</option>`).join('')}</select></td><td><button class="remove" data-remove="${safeText(b.id)}" aria-label="Remove ${safeText(b.name)}">×</button></td></tr>`).join('');
+            $('incomes').innerHTML=scopedIncomes().map(i=>`<tr><td><button class="cell" data-income="${i.id}">${safeText(i.name)}</button></td><td>${safeText(i.schedule||i.desc)}</td><td class="right"><button class="cell green" data-income="${i.id}">${money(plannedIncome(i))}</button></td><td class="right green">${money(plannedIncome(i)*i.multiplier)}</td><td class="right"><button type="button" class="cell purple" data-income="${i.id}" aria-label="Edit income for ${safeText(i.name)}">Edit</button></td></tr>`).join('');
+            renderDebtPlans();
+        };
+        function save(){saveData();runEngine();$('save-status').textContent=isSandbox?'Sandbox — changes are temporary':'Saved on this device';}
+        let addingDebt=false;
+        function openBill(id=null,addDebt=false){editingBill=id;addingDebt=addDebt;const b=expenses.find(x=>x.id===id)||{name:'',day:1,amt:'',owner:budgetView==='profileB'?'profileB':'profileA',kind:addDebt?'loan':'regular'};$('dialog-title').textContent=id===null?(addDebt?'Add debt':'Add bill'):'Edit bill';$('bill-name').value=b.name;$('bill-day').value=b.day;$('bill-amount').value=b.amt;$('bill-owner').value=b.owner;$('bill-kind').value=b.kind||(/settled/i.test(b.name)?'settled':/loan/i.test(b.name)?'loan':'regular');$('bill-start').value=b.startMonth||budgetMonth;$('bill-months').value=b.termMonths||'';window.updateTermPreview();$('bill-dialog').showModal();}
+        window.openBudgetBill=openBill;
+        $('add-debt').onclick=()=>openBill(null,true);
+        document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));$('add-bill').onclick=()=>openBill();$('cancel-bill').onclick=()=>$('bill-dialog').close();$('cancel-income').onclick=()=>$('income-dialog').close();
+        $('bills').onclick=e=>{const edit=e.target.closest('[data-edit]'),remove=e.target.closest('[data-remove]');if(edit)openBill(edit.dataset.edit);if(remove){const b=expenses.find(b=>b.id===remove.dataset.remove);if(confirm('Remove '+b.name+'?')){expenses.splice(expenses.indexOf(b),1);save();}}};
+        $('bills').onchange=e=>{if(e.target.matches('[data-owner]')){expenses.find(b=>b.id===e.target.dataset.owner).owner=e.target.value;save();}};
+        $('bill-form').onsubmit=e=>{e.preventDefault();let amt=Number($('bill-amount').value),day=Number($('bill-day').value),name=$('bill-name').value.trim();if(!name||!Number.isFinite(amt)||amt<0||amt>1e7||!Number.isInteger(day)||day<1||day>31)return;const data={id:editingBill??('bill-'+Date.now()+'-'+Math.random().toString(36).slice(2)),name,day,amt,owner:$('bill-owner').value,kind:$('bill-kind').value,startMonth:$('bill-start').value,termMonths:$('bill-months').value?Number($('bill-months').value):null};if(data.termMonths!==null&&(!Number.isInteger(data.termMonths)||data.termMonths<1||data.termMonths>1200||!Number.isFinite(monthNumber(data.startMonth))))return;const i=expenses.findIndex(b=>b.id===editingBill);data.trackDebt=data.kind!=='regular'&&(addingDebt||expenses[i]?.trackDebt===true||data.kind!==expenses[i]?.kind);if(i<0)expenses.push(data);else expenses[i]=data;if(data.kind==='debtplan')expenses.forEach(b=>{if(b.id!==data.id&&b.kind==='debtplan')b.kind='loan';});save();$('bill-dialog').close();};
+        const profileBIncome=()=>incomes.find(income=>income.id==='profileB');
+        function renderDashboardTips(){
+            const tips=tipPlan(profileBIncome());
+            const now=new Date(), today=budgetDateKey(now);
+            const monday=new Date(now);
+            monday.setDate(monday.getDate()-(monday.getDay()+6)%7);
+            const weekStart=budgetDateKey(monday), monthStart=monthKey(now)+'-01';
+            const priorMonday=new Date(monday);
+            priorMonday.setDate(priorMonday.getDate()-7);
+            const lastWeekStart=budgetDateKey(priorMonday);
+            const lastMonthStart=monthKey(new Date(now.getFullYear(),now.getMonth()-1,1))+'-01';
+            const ranges={
+                week:[weekStart,today],
+                'last-week':[lastWeekStart,weekStart],
+                month:[monthStart,today],
+                'last-month':[lastMonthStart,monthStart],
+            };
+            const rows=tips.entries.map((entry,index)=>({entry,index}));
+            let visible=rows;
+            for(const [period,[start,end]] of Object.entries(ranges)){
+                const matches=rows.filter(({entry})=>entry.date>=start
+                    &&(period.startsWith('last-')?entry.date<end:entry.date<=end));
+                const cents=matches.reduce((sum,{entry})=>sum+Math.round(entry.amount*100),0);
+                $('dashboard-tips-'+period).textContent=money(cents/100);
+                if(tipPeriod===period)visible=matches;
+            }
+            $('tip-range-total').hidden=tipPeriod!=='custom';
+            if(tipPeriod==='custom'){
+                visible=rows.filter(({entry})=>entry.date>=tipRange.start&&entry.date<=tipRange.end);
+                const cents=visible.reduce((sum,{entry})=>sum+Math.round(entry.amount*100),0);
+                const rangeDays=(Date.parse(tipRange.end)-Date.parse(tipRange.start))/86400000+1;
+                const weeklyAverage=Math.round(cents*7/rangeDays)/100;
+                $('tip-range-total').textContent=tipRange.start+' to '+tipRange.end
+                    +' · Total tips '+money(cents/100)+' · Weekly average '+money(weeklyAverage);
+            }
+            const recent=recentTips(tips,now);
+            $('dashboard-tip-average').textContent=recent.length
+                ? money(weeklyTipAverage(recent))+' / week'
+                : 'No tips logged in the last 28 days';
+            $('dashboard-tips-empty').textContent=tipPeriod==='all'?'No tips logged yet.':'No tips logged for this period.';
+            $('dashboard-tips-empty').hidden=visible.length>0;
+            $('dashboard-tip-history').hidden=visible.length===0;
+            $('dashboard-tip-rows').innerHTML=[...visible]
+                .sort((a,b)=>b.entry.date.localeCompare(a.entry.date))
+                .map(({entry,index})=>`<tr>
+                    <td>${safeText(entry.date)}</td><td class="right">${money(entry.amount)}</td>
+                    <td class="right">
+                        <button type="button" class="cell purple" data-edit-tip="${index}" aria-label="Edit ${money(entry.amount)} tip from ${safeText(entry.date)}">Edit</button>
+                        <button type="button" class="cell" data-delete-tip="${index}" aria-label="Delete ${money(entry.amount)} tip from ${safeText(entry.date)}">Delete</button>
+                    </td>
+                </tr>`)
+                .join('');
+        }
+
+        let editedTip=null, tipPeriod='all', tipRange=null;
+        function setTipPeriod(period){
+            tipPeriod=period;
+            $('tip-filters').querySelectorAll('[data-tip-period]').forEach(filter=>{
+                const active=filter.dataset.tipPeriod===period;
+                filter.setAttribute('aria-pressed',String(active));
+                filter.classList.toggle('primary',active);
+            });
+            renderDashboardTips();
+        }
+
+        $('tip-filters').onclick=e=>{
+            const button=e.target.closest('[data-tip-period]');
+            if(button)setTipPeriod(button.dataset.tipPeriod);
+        };
+
+        $('tip-range-form').oninput=()=>$('tip-range-end').setCustomValidity('');
+        $('tip-range-form').onsubmit=e=>{
+            e.preventDefault();
+            const start=$('tip-range-start').value, end=$('tip-range-end').value;
+            if(!validBudgetDate(start)||!validBudgetDate(end)||start>end){
+                $('tip-range-end').setCustomValidity('Choose an end date on or after the start date.');
+                $('tip-range-end').reportValidity();
+                return;
+            }
+            tipRange={start,end};
+            setTipPeriod('custom');
+        };
+        $('dashboard-tip-rows').onclick=e=>{
+            const button=e.target.closest('[data-edit-tip],[data-delete-tip]');
+            if(!button)return;
+            const income=profileBIncome(), tips=tipPlan(income);
+            const index=Number(button.dataset.editTip??button.dataset.deleteTip);
+            const entry=tips.entries[index];
+            if(!entry)return;
+            if(button.hasAttribute('data-delete-tip')){
+                if(!confirm('Delete the '+money(entry.amount)+' tip from '+entry.date+'?'))return;
+                income.tips={...tips,entries:tips.entries.filter((_,i)=>i!==index)};
+                save();
+                $('log-tips').focus();
+                return;
+            }
+            editedTip=entry;
+            $('edit-tip-date').max=budgetDateKey(new Date());
+            $('edit-tip-date').value=entry.date;
+            $('edit-tip-amount').value=entry.amount;
+            $('edit-tip-error').textContent='';
+            $('edit-tip-dialog').showModal();
+        };
+
+        $('cancel-edit-tip').onclick=()=>$('edit-tip-dialog').close();
+        $('edit-tip-form').onsubmit=e=>{
+            e.preventDefault();
+            const date=$('edit-tip-date').value, amount=$('edit-tip-amount').valueAsNumber;
+            if(!validTipEntry(date,amount,$('edit-tip-date').max)){
+                $('edit-tip-error').textContent=tipEntryError;
+                return;
+            }
+            const income=profileBIncome(), tips=tipPlan(income);
+            if(!tips.entries.includes(editedTip)){
+                $('edit-tip-error').textContent='This entry has changed. Close the dialog and reopen it from the list.';
+                return;
+            }
+            income.tips={...tips,entries:tips.entries.map(entry=>entry===editedTip?{date,amount}:entry)
+                .sort((a,b)=>b.date.localeCompare(a.date))};
+            save();
+            $('edit-tip-dialog').close();
+            $('log-tips').focus();
+        };
+
+        function renderTipLog(){
+            const entries=recentTips({entries:draftTips});
+            $('tips-average').textContent=entries.length
+                ? money(weeklyTipAverage(entries))+' per week across the last 28 days. Log all tips for that period before relying on this average.'
+                : 'The last 28 days have no entries. The budget uses the weekly estimate until you log tips.';
+            $('tip-entries').replaceChildren(...draftTips.map((entry,index)=>{
+                const row=document.createElement('li');
+                const remove=document.createElement('button');
+                remove.type='button';
+                remove.textContent='Remove';
+                remove.setAttribute('aria-label','Remove '+money(entry.amount)+' tip entry for '+entry.date);
+                remove.onclick=()=>{
+                    draftTips.splice(index,1);
+                    renderTipLog();
+                    if(loggingTips)$('save-income').textContent='Save changes';
+                    $('tip-amount').focus();
+                };
+                row.append(entry.date+' · '+money(entry.amount)+' ',remove);
+                return row;
+            }));
+        }
+
+        function openIncome(id, tipsOnly=false){
+            $('income-form').reset();
+            editingIncome=id;
+            loggingTips=tipsOnly;
+            $('income-pay-field').hidden=tipsOnly;
+            $('income-amount').disabled=tipsOnly;
+            $('income-help').hidden=tipsOnly;
+            $('tip-settings').hidden=tipsOnly;
+            $('tips-estimate').disabled=tipsOnly;
+            $('tip-log-fields').hidden=!tipsOnly;
+            $('save-income').textContent=tipsOnly?'Save tip':'Save income';
+            const income=incomes.find(i=>i.id===editingIncome);
+            const isProfileB=income.id==='profileB';
+            $('income-dialog-title').textContent=tipsOnly?'Log Tips':'Edit '+income.name;
+            $('income-amount-label').textContent=isProfileB?'Regular weekly take-home pay ($)':'Amount per payment ($)';
+            $('income-amount').value=income.amt;
+            $('income-help').textContent=isProfileB
+                ? 'Enter regular take-home pay without the tips you log separately. The monthly plan uses four weeks of pay and tips.'
+                : (income.schedule||income.desc)+' — monthly plan uses '+income.multiplier+' payments.';
+            $('tips-editor').hidden=!isProfileB;
+            if(isProfileB){
+                const tips=tipPlan(income);
+                const today=budgetDateKey(new Date());
+                draftTips=[...tips.entries];
+                $('tips-estimate').value=tips.estimate;
+                $('tip-date').max=today;
+                $('tip-date').value=today;
+                $('tip-amount').value='';
+                $('tip-error').textContent='';
+                if(tipsOnly)renderTipLog();
+            }
+            $('income-dialog').showModal();
+            if(tipsOnly)$('tip-amount').focus();
+        }
+
+        $('edit-income-shortcut').onclick=()=>{
+            const sources=scopedIncomes();
+            if(sources.length===1){
+                openIncome(sources[0].id);
+                return;
+            }
+            $('income-source-options').replaceChildren(...sources.map(income=>{
+                const button=document.createElement('button');
+                button.type='button';
+                button.textContent=income.name;
+                button.onclick=()=>{
+                    $('income-source-dialog').close();
+                    openIncome(income.id);
+                };
+                return button;
+            }));
+            $('income-source-dialog').showModal();
+        };
+        $('cancel-income-source').onclick=()=>$('income-source-dialog').close();
+        $('log-tips').onclick=()=>openIncome('profileB',true);
+        $('incomes').onclick=e=>{
+            const button=e.target.closest('[data-income]');
+            if(button)openIncome(button.dataset.income);
+        };
+
+        const tipEntryError='Enter today or an earlier date and a positive tip amount with up to two decimal places.';
+        const validTipEntry=(date,amount,maxDate)=>validBudgetDate(date)&&date<=maxDate
+            &&Number.isFinite(amount)&&amount>0&&amount<=1e7&&Math.abs(amount*100-Math.round(amount*100))<=1e-6;
+
+        function addTipEntry(){
+            const date=$('tip-date').value, amount=$('tip-amount').valueAsNumber;
+            if(!validTipEntry(date,amount,$('tip-date').max)){
+                $('tip-error').textContent=tipEntryError;
+                $('tip-amount').focus();
+                return false;
+            }
+            draftTips.push({date,amount});
+            draftTips.sort((a,b)=>b.date.localeCompare(a.date));
+            $('tip-amount').value='';
+            $('tip-error').textContent='';
+            return true;
+        }
+
+        $('income-form').onsubmit=e=>{
+            e.preventDefault();
+            const amount=$('income-amount').valueAsNumber;
+            if(!loggingTips&&(!Number.isFinite(amount)||amount<0||amount>1e7))return;
+            const income=incomes.find(i=>i.id===editingIncome);
+            if(income.id==='profileB'){
+                const hasPendingTip=$('tip-amount').value||$('tip-amount').validity.badInput;
+                if(loggingTips){
+                    const removedEntry=draftTips.length<tipPlan(income).entries.length;
+                    if((hasPendingTip||!removedEntry)&&!addTipEntry())return;
+                }
+                income.tips=loggingTips
+                    ? {...tipPlan(income),entries:draftTips}
+                    : {estimate:Number($('tips-estimate').value),entries:draftTips};
+            }
+            if(!loggingTips)income.amt=amount;
+            save();
+            $('income-dialog').close();
+        };
+    })();
+
+    function renderDebtPlans(){
+        const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(n);
+        const debts=expenses.filter(b=>isDebt(b)&&(budgetView==='household'||(b.owner||'profileA')===budgetView||b.owner==='split'));
+        const finished=debts.filter(b=>planStatus(b)==='finished');
+        const current=debts.filter(b=>billActive(b)).reduce((n,b)=>n+shareAmount(b),0);
+        const released=finished.reduce((n,b)=>n+shareAmount(b),0);
+        document.getElementById('debt-summary').hidden=!debts.length;
+        document.getElementById('debt-summary').innerHTML=`<div><span class="label">Active monthly debt payments</span><strong>${money(current)}</strong></div><div><span class="label">Finished schedules</span><strong>${finished.length}</strong></div><div><span class="label">Monthly room freed up</span><strong class="green">${money(released)}</strong></div>`;
+        document.getElementById('debt-plans').innerHTML=debts.map(b=>{
+            const status=planStatus(b),configured=hasTerm(b),elapsed=configured?Math.max(0,Math.min(b.termMonths,monthNumber(budgetMonth)-monthNumber(b.startMonth))):0,remaining=configured?b.termMonths-elapsed:null;
+            const final=configured?addMonths(b.startMonth,b.termMonths-1):'Not set';
+            const label=status==='finished'?'Paid off · scheduled':status==='needs-term'?'Set duration':status==='upcoming'?'Starts later':'In progress';
+            const name=b.name;
+            return `<article class="debt-plan ${status==='finished'?'finished':''}"><span class="badge">${label}</span><h3>${safeText(name)}</h3><p class="debt-payment">${money(shareAmount(b))} / month</p><details><summary>Schedule details</summary><dl><dt>First payment</dt><dd>${configured?safeText(b.startMonth):'Not set'}</dd><dt>Final payment</dt><dd>${final}</dd><dt>Payments remaining</dt><dd>${remaining===null?'Not set':remaining}</dd><dt>Scheduled amount remaining</dt><dd>${remaining===null?'Not set':money(remaining*shareAmount(b))}</dd></dl>${configured?'<div class="progress"><span style="width:'+elapsed/b.termMonths*100+'%"></span></div>':''}<p class="note">${status==='finished'?'Removed from expenses after '+final+'. Your history is kept.':status==='needs-term'?'Keeps counting as an expense until you set its month count.':'Includes the selected month when a payment is due. Schedule totals assume each payment is made.'}</p></details><button data-debt-edit="${safeText(b.id)}">${configured?'Edit schedule':'Set payment months'}</button></article>`;
+        }).join('')||'<div class="glass-panel" style="padding:22px">No debts added for this view.</div>';
+    }
+    window.updateTermPreview=()=>{
+        const kind=document.getElementById('bill-kind').value,months=Number(document.getElementById('bill-months').value),start=document.getElementById('bill-start').value;
+        document.getElementById('term-fields').hidden=kind==='regular';
+        document.getElementById('term-preview').textContent=months>0&&Number.isInteger(months)&&Number.isFinite(monthNumber(start))?'Final payment: '+addMonths(start,months-1)+'. Stops counting from '+addMonths(start,months)+'.':'Enter the first payment month and total number of payments from that month. If you are starting now, enter the number still remaining. Blank keeps the bill active.';
+    };
+    document.getElementById('bill-kind').onchange=window.updateTermPreview;
+    document.getElementById('bill-start').oninput=window.updateTermPreview;
+    document.getElementById('bill-months').oninput=window.updateTermPreview;
+    document.getElementById('budget-month').onchange=e=>{if(Number.isFinite(monthNumber(e.target.value))){budgetMonth=e.target.value;runEngine();}};
+    document.getElementById('debt-plans').onclick=e=>{const button=e.target.closest('[data-debt-edit]');if(button)window.openBudgetBill(button.dataset.debtEdit);};
+    // Keep every tab's data and payoff histories portable across devices.
+    window.exportBudgetBackup=()=>{
+        const payload={version:2,incomes,expenses,customLedger,vaults,scopeBalances,accounts};
+        const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='Tylers-Budget-'+monthKey()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
+
+    function renderAccounts(){
+        const a=selectedAccount(),planned=activeTransfers().reduce((n,t)=>n+t.amount,0);
+        const combined=budgetView==='household';
+        const people=[['Tyler',accounts.profileA],['Partner',accounts.profileB]];
+        const entered=people.filter(([,account])=>account.specified);
+        const dateLabel=date=>parseBudgetDate(date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+        document.getElementById('account-heading').textContent=combined?'Combined account balances':'Account balances';
+        document.getElementById('account-actions').hidden=combined;
+        const hasBalances=combined?entered.length>0:a.specified;
+        document.getElementById('account-checking').textContent=hasBalances?accountMoney(a.checking):'Not entered';
+        document.getElementById('account-savings').textContent=hasBalances?accountMoney(a.savings):'Not entered';
+        document.getElementById('account-total').textContent=hasBalances?accountMoney(a.checking+a.savings):'Not entered';
+        document.getElementById('account-date').textContent=combined
+            ? people.map(([name,account])=>name+': '+(account.specified?dateLabel(account.asOf):'not entered')).join(' · ')
+            : a.specified?'As of '+dateLabel(a.asOf):'';
+        document.getElementById('account-date').hidden=!combined&&!a.specified;
+        const cushion=document.getElementById('account-cushion');
+        cushion.textContent=planned?'Savings after transfers '+accountMoney(a.savings-planned):'';
+        cushion.hidden=!planned;
+        document.getElementById('transfer-list').innerHTML=activeTransfers().map(t=>`<div class="transfer-row"><span>${safeText(t.date)} · Savings → checking · ${safeText(t.owner==='profileA'?'Tyler':'Partner')}</span><strong>${accountMoney(t.amount)}</strong><button data-cancel-transfer="${safeText(t.id)}" aria-label="Cancel transfer planned for ${safeText(t.date)}">Cancel plan</button></div>`).join('');
+        document.getElementById('vault-account-summary').innerHTML=`<h2>Reported savings: ${a.specified?accountMoney(a.savings):'Not entered'}</h2><p class="note">As of ${safeText(a.asOf)} · ${accountMoney(a.savings-planned)} remains after planned transfers. Savings is held separately from checking; the goals below do not add extra money to your account totals.</p><button onclick="openSavingsTransfer()">Plan savings transfer</button>`;
+    }
+    window.editAccountBalances=()=>{if(budgetView==='household')return alert('Choose Tyler or Partner to update individual account balances.');const a=accounts[budgetView];document.getElementById('checking-input').value=a.checking;document.getElementById('savings-input').value=a.savings;document.getElementById('account-asof').value=a.asOf;document.getElementById('account-dialog').showModal();};
+    window.openSavingsTransfer=()=>{if(budgetView==='household')return alert('Choose Tyler or Partner to plan a transfer from their savings.');document.getElementById('transfer-amount').value='';document.getElementById('transfer-date').value=accounts[budgetView].asOf;document.getElementById('transfer-date').min=accounts[budgetView].asOf;document.getElementById('transfer-available').textContent='Available for '+(budgetView==='profileA'?'Tyler':'Partner')+': '+accountMoney(savingsAvailable(budgetView));document.getElementById('transfer-error').textContent='';document.getElementById('transfer-dialog').showModal();};
+    document.getElementById('account-form').onsubmit=e=>{e.preventDefault();if(budgetView==='household')return;const checking=Number(document.getElementById('checking-input').value),savings=Number(document.getElementById('savings-input').value),asOf=document.getElementById('account-asof').value;if(!Number.isFinite(checking)||!Number.isFinite(savings)||savings<0||!validBudgetDate(asOf))return;accounts[budgetView]={checking,savings,asOf,specified:true};scopeBalances[budgetView]=checking;startBal=checking;saveData();runEngine();document.getElementById('account-dialog').close();};
+    document.getElementById('transfer-form').onsubmit=e=>{e.preventDefault();if(budgetView==='household')return;const amount=Number(document.getElementById('transfer-amount').value),date=document.getElementById('transfer-date').value;if(!Number.isFinite(amount)||amount<=0||amount>savingsAvailable(budgetView)||!validBudgetDate(date)||date<accounts[budgetView].asOf){document.getElementById('transfer-error').textContent='Choose a date on or after the balance snapshot and an amount within available savings.';return;}accounts.transfers.push({id:'transfer-'+Date.now()+'-'+Math.random().toString(36).slice(2),owner:budgetView,date,amount});saveData();runEngine();document.getElementById('transfer-dialog').close();};
+    document.getElementById('transfer-list').onclick=e=>{const b=e.target.closest('[data-cancel-transfer]');if(!b)return;accounts.transfers=accounts.transfers.filter(t=>t.id!==b.dataset.cancelTransfer);saveData();runEngine();};
+
+    runEngine();
+</script>
+<script>(()=>{const b=document.getElementById('manual-save-budget'),status=document.getElementById('manual-save-status');b.addEventListener('click',()=>{if(isSandbox){status.textContent='Sandbox changes are not saved.';return}try{saveData();status.textContent='Saved on this device at '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});b.textContent='✓ Saved';setTimeout(()=>{b.textContent='Save Budget'},2200)}catch(e){status.textContent='Save failed. Check browser storage settings.'}})})();</script></body>
+</html>
+
+
