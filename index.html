@@ -465,7 +465,7 @@
     .day-marker{width:10px!important;height:10px!important;font-size:9px!important}
 }
 </style>
-<style>:root{--bg-base:#f9fbfd;--glass-bg:#fff;--glass-border:#e3eaf2;--glass-shadow:0 4px 18px rgba(30,55,90,.06);--bg:#f9fbfd;--ink:#24354a;--muted:#64748b;--primary:#3975bd;--purple:#3975bd;--primary-light:#eaf3ff;--border:#e0e8f0}.bg-orbs{background:#f9fbfd}.orb{opacity:.16}body{background:#f9fbfd}</style><style id="forecast-dialog-readable">#forecast-day-dialog #forecast-day-events .event{font-size:16px!important;line-height:1.45!important;padding:9px 12px!important;margin:0 0 6px!important;letter-spacing:normal!important;white-space:normal!important;overflow-wrap:anywhere;font-weight:700!important;border-radius:7px}#forecast-day-dialog{max-height:85dvh;overflow-y:auto}#forecast-day-events{display:flex;flex-direction:column;gap:3px}</style>
+<style>:root{--bg-base:#f9fbfd;--glass-bg:#fff;--glass-border:#e3eaf2;--glass-shadow:0 4px 18px rgba(30,55,90,.06);--bg:#f9fbfd;--ink:#24354a;--muted:#64748b;--primary:#3975bd;--purple:#3975bd;--primary-light:#eaf3ff;--border:#e0e8f0}.bg-orbs{background:#f9fbfd}.orb{opacity:.16}body{background:#f9fbfd}</style><style>#bill-owner{display:none}label:has(>#bill-owner){display:none}#monthly-bills th:nth-child(4),#monthly-bills td:nth-child(4){display:none}</style><style id="forecast-dialog-readable">#forecast-day-dialog #forecast-day-events .event{font-size:16px!important;line-height:1.45!important;padding:9px 12px!important;margin:0 0 6px!important;letter-spacing:normal!important;white-space:normal!important;overflow-wrap:anywhere;font-weight:700!important;border-radius:7px}#forecast-day-dialog{max-height:85dvh;overflow-y:auto}#forecast-day-events{display:flex;flex-direction:column;gap:3px}</style>
 </head>
 <body>
 
@@ -498,7 +498,7 @@
         </div>
     </div>
 
-<div class="planner-toolbar"><nav class="scope" aria-label="Budget view"><button data-view="profileA" aria-pressed="true">Tyler</button><button data-view="profileB" aria-pressed="false">Partner</button><button data-view="household" aria-pressed="false">Combined</button></nav>
+<div class="planner-toolbar">
 
 <div class="month-picker"><label for="budget-month">Planning month</label><input type="month" id="budget-month" min="2000-01" max="2100-12"></div></div>
 <nav class="header-controls" aria-label="Planner tabs">
@@ -593,7 +593,7 @@
         </table>
     </div>
 </section>
-<section class="panel workspace-inactive" data-workspace-panel="bills" id="monthly-bills" tabindex="-1"><div class="heading"><div><h2>Your monthly bills <span class="count" id="visible-count"></span></h2><p class="sub">Tap a bill to edit it. Change who pays whenever you need.</p></div><button class="primary" id="add-bill">+ Add bill</button></div><div class="table-wrap"><table><thead><tr><th>Due</th><th>Bill</th><th class="right">Monthly</th><th>Who pays</th><th><span hidden>Remove</span></th></tr></thead><tbody id="bills"></tbody><tfoot><tr><td colspan="2"><strong>Total in this view</strong></td><td class="right" id="table-total"></td><td colspan="2"></td></tr></tfoot></table></div><p class="note">Split bills are 50/50. Individual views show only that person's share; Combined counts the full bill once.</p></section>
+<section class="panel workspace-inactive" data-workspace-panel="bills" id="monthly-bills" tabindex="-1"><div class="heading"><div><h2>Your monthly bills <span class="count" id="visible-count"></span></h2><p class="sub">Tap a bill to edit it. All bills are included in your budget.</p></div><button class="primary" id="add-bill">+ Add bill</button></div><div class="table-wrap"><table><thead><tr><th>Due</th><th>Bill</th><th class="right">Monthly</th><th>Who pays</th><th><span hidden>Remove</span></th></tr></thead><tbody id="bills"></tbody><tfoot><tr><td colspan="2"><strong>Total in this view</strong></td><td class="right" id="table-total"></td><td colspan="2"></td></tr></tfoot></table></div><p class="note">Split bills are 50/50. Individual views show only that person's share; All bills are counted once.</p></section>
 <section class="panel" data-workspace-panel="overview" id="income-panel" tabindex="-1"><div class="heading"><div><h2>Money coming in</h2></div><span class="save-status" id="save-status">Changes save on this device</span></div><div class="table-wrap"><table><thead><tr><th>Source</th><th>Pay schedule</th><th class="right">Per payment</th><th class="right">Monthly plan</th><th class="right">Actions</th></tr></thead><tbody id="incomes"></tbody></table></div></section>
  <section class="panel workspace-inactive" data-workspace-panel="transactions"><h2>Transactions</h2>
                 <div id="transaction-name-note" style="font-size: 0.85rem; color: var(--text-sub); margin-bottom: 15px;">Name transaction <strong style="color:var(--danger)">"Extra Debt Payment"</strong> for debt, or <strong style="color:var(--success)">"Vault: [Name]"</strong> for savings!</div>
@@ -718,7 +718,7 @@
     // FULLY INTERACTIVE DATA STATE 
     // ==========================================
     
-const SEED={bills:[],incomes:[{id:'job',name:'Biweekly income',owner:'profileA',amount:0,multiplier:2,schedule:'Biweekly'},{id:'monthly',name:'VA Income',owner:'profileA',amount:0,multiplier:1,schedule:'1st of the month'},{id:'profileB',name:'Weekly income',owner:'profileB',amount:0,multiplier:4,schedule:'Weekly'}]};
+const SEED={bills:[],incomes:[{id:'job',name:'Biweekly income',owner:'profileA',amount:0,multiplier:2,schedule:'Biweekly'},{id:'monthly',name:'VA Income',owner:'profileA',amount:0,multiplier:1,schedule:'1st of the month'},{id:'profileB',name:'Additional weekly income',owner:'profileB',amount:0,multiplier:4,schedule:'Weekly'}]};
 
     const defaultIncomes = SEED.incomes.map(i=>({...i,id:i.id==='job'?'profileA':i.id,amt:i.amount,desc:i.schedule}));
     const defaultExpenses = SEED.bills.map(b=>({...b,amt:b.amount}));
@@ -744,7 +744,7 @@ const SEED={bills:[],incomes:[{id:'job',name:'Biweekly income',owner:'profileA',
             realExpenses=draft.bills.map(b=>({...b,amt:b.amount}));
         }
     } catch(e) {}
-    let budgetView='profileA';
+    let budgetView='household';
     const monthKey=(date=new Date())=>date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0');
     let budgetMonth=monthKey();
     const monthNumber=m=>{if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(m||''))return NaN;const [y,n]=m.split('-').map(Number);return y*12+n-1;};
@@ -786,7 +786,7 @@ const SEED={bills:[],incomes:[{id:'job',name:'Biweekly income',owner:'profileA',
     function forecastTotal(amount){
         return `<strong class="forecast-full-amount">${accountMoney(amount)}</strong><strong class="forecast-compact-amount" aria-hidden="true">${compactForecastCurrency.format(amount)}</strong>`;
     }
-    const selectedAccount=()=>budgetView==='household'?{checking:accounts.profileA.checking+accounts.profileB.checking,savings:accounts.profileA.savings+accounts.profileB.savings,asOf:accounts.profileA.asOf>accounts.profileB.asOf?accounts.profileA.asOf:accounts.profileB.asOf,specified:true}:accounts[budgetView];
+    const selectedAccount=()=>budgetView==='household'?{checking:accounts.profileA.checking+accounts.profileB.checking,savings:accounts.profileA.savings+accounts.profileB.savings,asOf:accounts.profileA.asOf>accounts.profileB.asOf?accounts.profileA.asOf:accounts.profileB.asOf,specified:true}:accounts.profileA;
     const activeTransfers=()=>accounts.transfers.filter(t=>(budgetView==='household'||t.owner===budgetView)&&t.date>=accounts[t.owner].asOf);
     const transferAmountOn=date=>activeTransfers().filter(t=>t.date===date).reduce((n,t)=>n+t.amount,0);
     const savingsAvailable=owner=>accounts[owner].savings-accounts.transfers.filter(t=>t.owner===owner&&t.date>=accounts[owner].asOf).reduce((n,t)=>n+t.amount,0);
@@ -1587,7 +1587,7 @@ const SEED={bills:[],incomes:[{id:'job',name:'Biweekly income',owner:'profileA',
             if(view==='profileB')renderDashboardTips();
             $('income-total').textContent=money(t.income);$('bills-total').textContent=money(t.bills);$('left-total').textContent=money(t.left);$('left-total').classList.toggle('negative',t.left<0);$('bill-count').textContent=visible.length+' active bills';$('visible-count').textContent='('+visible.length+')';$('table-total').textContent=money(t.bills);$('weekly').textContent=money(t.left*12/52);
             $('budget-month').value=budgetMonth; $('plan-title').textContent=t.left>=0?'A little breathing room.':'Let’s make a little more room.';$('plan-note').textContent=(t.income?Math.round(t.bills/t.income*100):0)+'% of planned income goes to bills. '+(t.left>=0?'Custom entries this month: '+money(t.custom)+'. Give the rest a job: savings, spending, or a cushion.':'Review your amounts and assignments.');$('bill-bar').style.width=Math.min(100,t.income?t.bills/t.income*100:100)+'%';
-            $('people').hidden=view!=='household';$('people').innerHTML=['profileA','profileB'].map(v=>{const p=totals(v);return `<div class="person ${v}"><h3>${v==='profileA'?'Tyler':'Partner'}</h3><dl><dt>Monthly income</dt><dd>${money(p.income)}</dd><dt>Assigned bills</dt><dd>${money(p.bills)}</dd><dt>Left after bills</dt><dd class="green">${money(p.left)}</dd></dl></div>`;}).join('');
+            $('people').hidden=true;$('people').innerHTML='';
             $('bills').innerHTML=visible.map(b=>`<tr><td class="day">${getOrdinal(b.day)}</td><td><button class="cell" data-edit="${safeText(b.id)}">${safeText(b.name)}</button>${hasTerm(b)?'<div class="billnote">Final payment '+safeText(addMonths(b.startMonth,b.termMonths-1))+'</div>':''}${b.owner==='split'&&view!=='household'?'<div class="billnote">Your half of '+money(b.amt)+'</div>':''}</td><td class="right"><button class="cell" data-edit="${safeText(b.id)}">${money(shareAmount(b))}</button></td><td><select class="owner ${b.owner}" data-owner="${safeText(b.id)}" aria-label="Who pays ${safeText(b.name)}">${['profileA','split','profileB'].map(o=>`<option value="${o}" ${b.owner===o?'selected':''}>${o==='profileA'?'Tyler':o==='profileB'?'Partner':'Split 50/50'}</option>`).join('')}</select></td><td><button class="remove" data-remove="${safeText(b.id)}" aria-label="Remove ${safeText(b.name)}">×</button></td></tr>`).join('');
             $('incomes').innerHTML=scopedIncomes().map(i=>`<tr><td><button class="cell" data-income="${i.id}">${safeText(i.name)}</button></td><td>${safeText(i.schedule||i.desc)}</td><td class="right"><button class="cell green" data-income="${i.id}">${money(plannedIncome(i))}</button></td><td class="right green">${money(plannedIncome(i)*i.multiplier)}</td><td class="right"><button type="button" class="cell purple" data-income="${i.id}" aria-label="Edit income for ${safeText(i.name)}">Edit</button></td></tr>`).join('');
             renderDebtPlans();
@@ -1880,12 +1880,12 @@ const SEED={bills:[],incomes:[{id:'job',name:'Biweekly income',owner:'profileA',
 
     function renderAccounts(){
         const a=selectedAccount(),planned=activeTransfers().reduce((n,t)=>n+t.amount,0);
-        const combined=budgetView==='household';
+        const combined=false;
         const people=[['Tyler',accounts.profileA],['Partner',accounts.profileB]];
         const entered=people.filter(([,account])=>account.specified);
         const dateLabel=date=>parseBudgetDate(date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
         document.getElementById('account-heading').textContent=combined?'Combined account balances':'Account balances';
-        document.getElementById('account-actions').hidden=combined;
+        document.getElementById('account-actions').hidden=false;
         const hasBalances=combined?entered.length>0:a.specified;
         document.getElementById('account-checking').textContent=hasBalances?accountMoney(a.checking):'Not entered';
         document.getElementById('account-savings').textContent=hasBalances?accountMoney(a.savings):'Not entered';
@@ -1897,13 +1897,13 @@ const SEED={bills:[],incomes:[{id:'job',name:'Biweekly income',owner:'profileA',
         const cushion=document.getElementById('account-cushion');
         cushion.textContent=planned?'Savings after transfers '+accountMoney(a.savings-planned):'';
         cushion.hidden=!planned;
-        document.getElementById('transfer-list').innerHTML=activeTransfers().map(t=>`<div class="transfer-row"><span>${safeText(t.date)} · Savings → checking · ${safeText(t.owner==='profileA'?'Tyler':'Partner')}</span><strong>${accountMoney(t.amount)}</strong><button data-cancel-transfer="${safeText(t.id)}" aria-label="Cancel transfer planned for ${safeText(t.date)}">Cancel plan</button></div>`).join('');
+        document.getElementById('transfer-list').innerHTML=activeTransfers().map(t=>`<div class="transfer-row"><span>${safeText(t.date)} · Savings → checking</span><strong>${accountMoney(t.amount)}</strong><button data-cancel-transfer="${safeText(t.id)}" aria-label="Cancel transfer planned for ${safeText(t.date)}">Cancel plan</button></div>`).join('');
         document.getElementById('vault-account-summary').innerHTML=`<h2>Reported savings: ${a.specified?accountMoney(a.savings):'Not entered'}</h2><p class="note">As of ${safeText(a.asOf)} · ${accountMoney(a.savings-planned)} remains after planned transfers. Savings is held separately from checking; the goals below do not add extra money to your account totals.</p><button onclick="openSavingsTransfer()">Plan savings transfer</button>`;
     }
-    window.editAccountBalances=()=>{if(budgetView==='household')return alert('Choose Tyler or Partner to update individual account balances.');const a=accounts[budgetView];document.getElementById('checking-input').value=a.checking;document.getElementById('savings-input').value=a.savings;document.getElementById('account-asof').value=a.asOf;document.getElementById('account-dialog').showModal();};
-    window.openSavingsTransfer=()=>{if(budgetView==='household')return alert('Choose Tyler or Partner to plan a transfer from their savings.');document.getElementById('transfer-amount').value='';document.getElementById('transfer-date').value=accounts[budgetView].asOf;document.getElementById('transfer-date').min=accounts[budgetView].asOf;document.getElementById('transfer-available').textContent='Available for '+(budgetView==='profileA'?'Tyler':'Partner')+': '+accountMoney(savingsAvailable(budgetView));document.getElementById('transfer-error').textContent='';document.getElementById('transfer-dialog').showModal();};
-    document.getElementById('account-form').onsubmit=e=>{e.preventDefault();if(budgetView==='household')return;const checking=Number(document.getElementById('checking-input').value),savings=Number(document.getElementById('savings-input').value),asOf=document.getElementById('account-asof').value;if(!Number.isFinite(checking)||!Number.isFinite(savings)||savings<0||!validBudgetDate(asOf))return;accounts[budgetView]={checking,savings,asOf,specified:true};scopeBalances[budgetView]=checking;startBal=checking;saveData();runEngine();document.getElementById('account-dialog').close();};
-    document.getElementById('transfer-form').onsubmit=e=>{e.preventDefault();if(budgetView==='household')return;const amount=Number(document.getElementById('transfer-amount').value),date=document.getElementById('transfer-date').value;if(!Number.isFinite(amount)||amount<=0||amount>savingsAvailable(budgetView)||!validBudgetDate(date)||date<accounts[budgetView].asOf){document.getElementById('transfer-error').textContent='Choose a date on or after the balance snapshot and an amount within available savings.';return;}accounts.transfers.push({id:'transfer-'+Date.now()+'-'+Math.random().toString(36).slice(2),owner:budgetView,date,amount});saveData();runEngine();document.getElementById('transfer-dialog').close();};
+    window.editAccountBalances=()=>{const a=accounts.profileA;document.getElementById('checking-input').value=a.checking;document.getElementById('savings-input').value=a.savings;document.getElementById('account-asof').value=a.asOf;document.getElementById('account-dialog').showModal();};
+    window.openSavingsTransfer=()=>{document.getElementById('transfer-amount').value='';document.getElementById('transfer-date').value=accounts.profileA.asOf;document.getElementById('transfer-date').min=accounts.profileA.asOf;document.getElementById('transfer-available').textContent='Available savings: '+accountMoney(savingsAvailable('profileA'));document.getElementById('transfer-error').textContent='';document.getElementById('transfer-dialog').showModal();};
+    document.getElementById('account-form').onsubmit=e=>{e.preventDefault();const checking=Number(document.getElementById('checking-input').value),savings=Number(document.getElementById('savings-input').value),asOf=document.getElementById('account-asof').value;if(!Number.isFinite(checking)||!Number.isFinite(savings)||savings<0||!validBudgetDate(asOf))return;accounts.profileA={checking,savings,asOf,specified:true};accounts.profileB={checking:0,savings:0,asOf,specified:false};scopeBalances[budgetView]=checking;startBal=checking;saveData();runEngine();document.getElementById('account-dialog').close();};
+    document.getElementById('transfer-form').onsubmit=e=>{e.preventDefault();const amount=Number(document.getElementById('transfer-amount').value),date=document.getElementById('transfer-date').value;if(!Number.isFinite(amount)||amount<=0||amount>savingsAvailable('profileA')||!validBudgetDate(date)||date<accounts.profileA.asOf){document.getElementById('transfer-error').textContent='Choose a date on or after the balance snapshot and an amount within available savings.';return;}accounts.transfers.push({id:'transfer-'+Date.now()+'-'+Math.random().toString(36).slice(2),owner:'profileA',date,amount});saveData();runEngine();document.getElementById('transfer-dialog').close();};
     document.getElementById('transfer-list').onclick=e=>{const b=e.target.closest('[data-cancel-transfer]');if(!b)return;accounts.transfers=accounts.transfers.filter(t=>t.id!==b.dataset.cancelTransfer);saveData();runEngine();};
 
     runEngine();
